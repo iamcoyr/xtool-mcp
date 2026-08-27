@@ -1,0 +1,195 @@
+[
+  {
+    "id": "glowforge-offline",
+    "symptom": "Glowforge shows 'Offline' or cannot be found in the app",
+    "machines": ["glowforge-basic", "glowforge-plus", "glowforge-pro", "glowforge-aura", "glowforge-spark"],
+    "causes": [
+      "WiFi password changed or network SSID changed",
+      "Machine not connected to 2.4GHz WiFi (Glowforge does not support 5GHz)",
+      "Router firewall blocking outbound WebSocket connections to Glowforge cloud",
+      "Glowforge cloud service outage"
+    ],
+    "fixes": [
+      "Check Glowforge's status page: status.glowforge.com",
+      "Re-run the WiFi setup via the Glowforge app (hold the button for 10+ seconds to enter setup mode)",
+      "Ensure your router is broadcasting on 2.4GHz; Glowforge machines do not support 5GHz WiFi",
+      "Check your router firewall does not block outbound HTTPS/WSS on port 443",
+      "If Glowforge's cloud is down, wait — there is no offline mode"
+    ],
+    "source_url": "https://support.glowforge.com",
+    "tags": ["glowforge", "connectivity", "wifi", "cloud"]
+  },
+  {
+    "id": "glowforge-centering",
+    "symptom": "Glowforge is stuck on 'Centering' or 'Focusing' at startup",
+    "machines": ["glowforge-basic", "glowforge-plus", "glowforge-pro"],
+    "causes": [
+      "Lid camera obstructed or dirty",
+      "Crumb tray not seated correctly",
+      "Material on the bed is blocking the head from reaching the home position",
+      "WiFi dropped mid-calibration",
+      "Firmware update in progress"
+    ],
+    "fixes": [
+      "Remove all material from the bed and retry",
+      "Check the crumb tray is fully seated (the notch must click into place)",
+      "Clean the lid camera with a Zeiss lens wipe",
+      "Ensure WiFi is stable during startup — Glowforge calibrates via the cloud",
+      "Wait 5 minutes; a firmware update may be in progress",
+      "If it persists, check support.glowforge.com for known cloud issues"
+    ],
+    "source_url": "https://support.glowforge.com",
+    "tags": ["glowforge", "startup", "calibration", "centering"]
+  },
+  {
+    "id": "glowforge-proofgrade-qr",
+    "symptom": "Glowforge does not recognise the Proofgrade QR code",
+    "machines": ["glowforge-basic", "glowforge-plus", "glowforge-pro"],
+    "causes": [
+      "QR code is dirty, scratched, or covered by tape",
+      "QR code not in the camera's field of view (must be visible in the lid camera image)",
+      "Lid camera dirty",
+      "Non-Proofgrade material with a printed QR (Glowforge only reads genuine Proofgrade codes)"
+    ],
+    "fixes": [
+      "Clean the QR code label and ensure it is face-up and unobstructed",
+      "Position the material so the QR code is in the camera view (upper-left area of the bed for most models)",
+      "Clean the lid camera with a Zeiss lens wipe",
+      "If the code is not recognised, set material settings manually in the app using the 'Use Uncertified Material' option"
+    ],
+    "source_url": "https://support.glowforge.com",
+    "tags": ["glowforge", "proofgrade", "qr", "material-settings"]
+  },
+  {
+    "id": "trotec-ruby-api-401",
+    "symptom": "Trotec Ruby REST API returns HTTP 401 Unauthorized",
+    "machines": ["trotec-speedy-100", "trotec-speedy-300", "trotec-speedy-360", "trotec-speedy-400"],
+    "causes": [
+      "Personal Access Token (PAT) has expired or been revoked",
+      "PAT is being sent incorrectly — must be in Authorization header as Bearer token",
+      "Ruby version is below 2.9 and the REST API is not available",
+      "Connecting to the wrong host or port"
+    ],
+    "fixes": [
+      "Verify your Ruby version is 2.9 or later (v2.10 Nov 2024, v2.11 Jul 2025); the REST API does not exist in older versions",
+      "Regenerate a PAT: open Ruby → Settings → User Management → Personal Access Tokens",
+      "Ensure the Authorization header is exactly: Authorization: Bearer <token>",
+      "Confirm you are connecting to the correct Ruby host and port (default 8080); check via the Ruby Swagger UI at http://<ruby-host>:8080/swagger",
+      "Check that PAT scopes include the operation you are attempting"
+    ],
+    "source_url": "https://www.troteclaser.com/en-us/helpcenter/software/ruby/ruby-2-9",
+    "tags": ["trotec", "ruby", "api", "auth", "401"]
+  },
+  {
+    "id": "uls-print-job-missing",
+    "symptom": "ULS print job does not appear in UCP queue",
+    "machines": ["uls-vls", "uls-pls", "uls-ils"],
+    "causes": [
+      "ULS print driver not installed or wrong driver version for this machine",
+      "Printing to the wrong printer (a PDF printer or other driver instead of the ULS driver)",
+      "UCP is not running on the workstation",
+      "Job was sent to a network queue but machine is not connected"
+    ],
+    "fixes": [
+      "Confirm the ULS driver is installed: check Windows Devices and Printers for the ULS printer entry",
+      "In your design software, select the ULS machine printer, not a PDF or other driver",
+      "Ensure UCP is open and running before printing",
+      "Check the USB or network connection between the workstation and the machine",
+      "Try a simple test print (a small rectangle) before a complex job"
+    ],
+    "source_url": "https://www.ulsinc.com/support",
+    "tags": ["uls", "ucp", "print-driver", "queue"]
+  },
+  {
+    "id": "k40-lightburn-not-detected",
+    "symptom": "K40 with M2-Nano board not detected by LightBurn",
+    "machines": ["k40-m2-nano"],
+    "causes": [
+      "LightBurn does not support the stock M2-Nano (Lihuiyu) board — this is by design, not a setup error",
+      "The K40 uses the Lhymicro-GL protocol which LightBurn has never supported"
+    ],
+    "fixes": [
+      "Do not attempt to use LightBurn with a stock M2-Nano board — it will not work regardless of settings",
+      "For the stock board, use K40 Whisperer (https://www.scorchworks.com/K40whisperer/) or meerk40t (https://github.com/meerk40t/meerk40t)",
+      "To use LightBurn, you must replace the M2-Nano with a supported controller: a GRBL board (e.g. Cohesion3D LaserBoard, Arduino Nano + CNC shield) or a Ruida DSP",
+      "After a board swap, configure LightBurn to use the GRBL or Ruida device profile"
+    ],
+    "source_url": "https://github.com/meerk40t/meerk40t",
+    "tags": ["k40", "m2-nano", "lihuiyu", "lightburn", "not-supported"]
+  },
+  {
+    "id": "wecreat-lightburn-network-fail",
+    "symptom": "WeCreat Vision fails to connect to LightBurn over network / WiFi",
+    "machines": ["wecreat-vision"],
+    "causes": [
+      "WeCreat Vision with LightBurn requires USB connection — network/WiFi mode is not supported in LightBurn",
+      "MakeIt app version below 2.0.0",
+      "Machine firmware below 2.0.19.005",
+      "LightBurn version below 1.6.00"
+    ],
+    "fixes": [
+      "Connect via USB — LightBurn does not support WeCreat Vision over WiFi or network",
+      "Update MakeIt app to version 2.0.0 or later",
+      "Update machine firmware to 2.0.19.005 or later (via MakeIt app)",
+      "Update LightBurn to version 1.6.00 or later",
+      "In LightBurn, use the GRBL device profile and select the correct COM port for the USB connection"
+    ],
+    "source_url": null,
+    "tags": ["wecreat", "vision", "lightburn", "usb", "network"]
+  },
+  {
+    "id": "snapmaker-http-upload-rejected",
+    "symptom": "Snapmaker HTTP API file upload returns error or job does not run",
+    "machines": ["snapmaker-artisan"],
+    "causes": [
+      "Token not obtained first via POST /api/v1/connect",
+      "File format not accepted (must be .gcode or machine-compatible toolpath, not SVG or DXF)",
+      "Firmware version changed the API endpoint or response format",
+      "Machine is not in a ready state (currently printing, homing, etc.)"
+    ],
+    "fixes": [
+      "Always call POST /api/v1/connect first and save the returned token",
+      "Include the token in subsequent requests",
+      "Upload only .gcode or toolpath files generated by Luban or LightBurn — not raw SVG or DXF",
+      "Check GET /api/v1/status to confirm the machine is IDLE before uploading",
+      "Verify API endpoints against the Luban source code for your firmware version: https://github.com/Snapmaker/Luban",
+      "Note: this API is unofficial and may change between firmware versions without notice"
+    ],
+    "source_url": "https://github.com/Snapmaker/Luban",
+    "tags": ["snapmaker", "http-api", "upload", "unofficial"]
+  },
+  {
+    "id": "diode-no-metal-mark",
+    "symptom": "Diode laser will not mark bare metal (steel, aluminium, brass)",
+    "machines": ["ortur-lm3", "atomstack-x7", "sculpfun-s30", "creality-falcon2", "longer-ray5", "twotrees-ts2"],
+    "causes": [
+      "Blue/violet diode light (450nm) is reflected by bare polished metal — it cannot be absorbed efficiently enough to mark",
+      "This is a fundamental physics limitation, not a settings problem"
+    ],
+    "fixes": [
+      "Apply a metal marking spray before lasering: Cermark (professional), Brilliance (professional), or cheap black spray paint (burn it off and the residue marks — less permanent)",
+      "Matte-black spray paint: apply a thin coat, let dry, engrave at high power and low speed, wipe off the paint — the laser-fused residue marks the metal",
+      "For permanent, clean metal marking without sprays, you need a fiber or MOPA laser (e.g. xTool F1, Trotec Q-series)",
+      "Anodized aluminium is an exception — diode lasers mark anodized surfaces well by removing the dye layer"
+    ],
+    "source_url": null,
+    "tags": ["diode", "metal", "marking", "fiber", "material-limitation"]
+  },
+  {
+    "id": "glowforge-cloud-outage",
+    "symptom": "Glowforge app loads but machine will not start a job — Glowforge cloud outage",
+    "machines": ["glowforge-basic", "glowforge-plus", "glowforge-pro", "glowforge-aura"],
+    "causes": [
+      "Glowforge cloud service is partially or fully down",
+      "Because all job orchestration flows through the cloud, even a partial outage prevents printing"
+    ],
+    "fixes": [
+      "Check https://status.glowforge.com for live cloud status",
+      "Wait for Glowforge to restore service — there is no offline fallback",
+      "If you need a job urgently and the cloud is down, there is no workaround; the machine cannot operate without the cloud connection",
+      "This is a fundamental limitation of the cloud-only architecture; consider the guide 'Choosing a laser: cloud-locked vs open control' if this is a recurring concern"
+    ],
+    "source_url": "https://status.glowforge.com",
+    "tags": ["glowforge", "cloud", "outage", "offline"]
+  }
+]

@@ -1,0 +1,53 @@
+{
+  "name": "laser-mcp-monorepo",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Unofficial, open-source MCP server, agent, and llms.txt for laser cutters and engravers (xTool, LightBurn, Epilog, and more).",
+  "packageManager": "pnpm@10.34.3",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "pnpm --filter @laser-mcp/kernel build && pnpm --filter './packages/vendor-*' build && pnpm --filter @laser-mcp/worker build && pnpm --filter laser-mcp build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "start:stdio": "pnpm --filter laser-mcp start",
+    "dev:worker": "pnpm --filter @laser-mcp/worker dev",
+    "deploy:worker": "pnpm --filter @laser-mcp/worker deploy",
+    "build:embeddings": "tsx scripts/build-embeddings.ts",
+    "build:llms": "tsx scripts/build-llms-txt.ts"
+  },
+  "keywords": [
+    "laser",
+    "laser-cutter",
+    "laser-engraver",
+    "mcp",
+    "model-context-protocol",
+    "xtool",
+    "lightburn",
+    "epilog",
+    "glowforge",
+    "cloudflare-workers",
+    "llms-txt"
+  ],
+  "author": "Coy Robison",
+  "license": "MIT",
+  "devDependencies": {
+    "@laser-mcp/kernel": "workspace:*",
+    "@laser-mcp/vendor-xtool": "workspace:*",
+    "@laser-mcp/vendor-lightburn": "workspace:*",
+    "@laser-mcp/vendor-epilog": "workspace:*",
+    "@laser-mcp/vendor-knowledge": "workspace:*",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "workerd",
+      "@cloudflare/workerd-linux-64"
+    ]
+  }
+}

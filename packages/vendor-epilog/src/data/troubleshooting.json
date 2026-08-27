@@ -1,0 +1,134 @@
+[
+  {
+    "id": "epilog-ts-wrong-generator",
+    "symptom": "Runner rejects settings with a schema validation error immediately on startup",
+    "machines": [],
+    "causes": [
+      "The settings JSON was built for a different generator than the one the runner expects for this machine.",
+      "For example, using a Processes-style settings object (with per-process `resolution`) against a Fusion-class machine, or omitting `firmware_version` on a Processes machine."
+    ],
+    "fixes": [
+      "Check which generator your machine uses: Processes (current Fusion Pro/Ascent/Edge/Maker/G100), G2, Fusion (original series), or Legacy (FiberMark/Zing/Helix/Mini/Ext).",
+      "Use `epilog_explain_generator` or `epilog_list_machines` to confirm the generator for your machine id.",
+      "Rebuild your settings JSON with `epilog_build_settings` — it automatically selects the correct generator and schema shape.",
+      "For Processes machines: ensure `firmware_version` is present at the top level.",
+      "For Fusion/Legacy machines: ensure `engrave_resolution` and `engrave_direction` are at the top level (not inside a process).",
+      "For Fusion machines additionally: ensure `vector_grid`, `vector_speed_half`, and `vector_power_comp` are present as top-level booleans."
+    ],
+    "tags": ["generator", "schema", "validation", "processes", "fusion", "legacy"]
+  },
+  {
+    "id": "epilog-ts-missing-firmware-version",
+    "symptom": "Runner error: 'firmware_version is required' or similar missing-field error on current machines",
+    "machines": ["pro24", "pro32", "pro36", "pro48", "ascent12", "ascent24", "ascent36", "edge12", "edge24", "edge36", "maker12", "maker24", "maker36", "g100_4x4", "g100_6x6"],
+    "causes": [
+      "`firmware_version` is a required top-level field for the Processes generator.",
+      "It was omitted when the settings were written, or was included by mistake for a Legacy/Fusion/G2 machine (where it is not required)."
+    ],
+    "fixes": [
+      "Add `\"firmware_version\": \"<your-runner-version>\"` to the top-level settings object.",
+      "Find the version number in the Epilog PrintAPI runner release notes or by running the runner with `--version`.",
+      "When using `epilog_build_settings`, pass `firmware_version` explicitly. If omitted, the tool defaults to '1.4.0' and warns you to correct it."
+    ],
+    "tags": ["firmware_version", "processes", "generator", "required-field"]
+  },
+  {
+    "id": "epilog-ts-grayscale3d-fiber",
+    "symptom": "Runner rejects settings with an error about dithering incompatibility with the laser type",
+    "machines": [],
+    "causes": [
+      "`dithering: \"grayscale_3d\"` is only valid for CO2 laser engrave processes.",
+      "It was applied to a process where `laser_type` is `\"fiber\"`, which the runner explicitly rejects."
+    ],
+    "fixes": [
+      "Remove `laser_type: \"fiber\"` from the engrave process that uses `grayscale_3d` dithering.",
+      "If the job requires fiber for other processes, split the job: use a separate CO2 engrave process for the 3D engraving and a fiber process for marking.",
+      "On dual-source machines (pro24/32/36/48, fusion32_m2/40_m2), you can have both CO2 and fiber processes in the same job — just keep grayscale_3d on the CO2 process."
+    ],
+    "tags": ["grayscale_3d", "fiber", "dithering", "laser_type", "3d-engrave"]
+  },
+  {
+    "id": "epilog-ts-color-filter-no-match",
+    "symptom": "Job runs but nothing is engraved/cut — output is blank even though artwork is in the SVG",
+    "machines": [],
+    "causes": [
+      "The `color_filter` in the settings does not match the actual colours in the SVG.",
+      "Common mismatch: artwork uses uppercase hex (`#FF0000`) but filter specifies lowercase (`#ff0000`), or vice versa.",
+      "Artwork colours are slightly off: e.g., `#FE0000` instead of `#FF0000`.",
+      "The SVG uses named colours (`red`) instead of hex values.",
+      "Wrong filter type: using `all_filter` but the artwork has no content in the expected layer."
+    ],
+    "fixes": [
+      "Use `epilog_design_to_svg` to generate a colour-layered SVG — this guarantees the colours match the filter constants used by the settings builder.",
+      "If using your own SVG, open it in a vector editor and verify the exact hex value of each stroke/fill.",
+      "Use uppercase hex in the colour filter: `#FF0000`, `#0000FF`, `#000000`.",
+      "Temporarily switch to `all_filter` to verify the process is otherwise correct, then switch back to `color_filter`.",
+      "Use `--json-output` with the runner to see which elements matched each filter."
+    ],
+    "tags": ["color_filter", "svg", "artwork", "filter", "no-output"]
+  },
+  {
+    "id": "epilog-ts-engrave-on-g2",
+    "symptom": "Settings rejected: 'engrave_process is not available on G2'",
+    "machines": ["g2"],
+    "causes": [
+      "The G2 galvo machine only supports `vector_process` and `hatch_process`. The `engrave_process` type is not implemented in the G2 generator."
+    ],
+    "fixes": [
+      "Replace `engrave_process` with `hatch_process` for filled/raster-style work on the G2.",
+      "Use `vector_process` for outline cutting/marking.",
+      "If you need raster engraving, consider using a different machine class (G100 or Fusion Pro)."
+    ],
+    "tags": ["g2", "engrave_process", "galvo", "generator"]
+  },
+  {
+    "id": "epilog-ts-job-not-sending",
+    "symptom": "Runner generates the .prn file but fails to send it to the machine with a network error",
+    "machines": [],
+    "causes": [
+      "The machine IP address is wrong or the machine is on a different network segment.",
+      "The machine's Ethernet port is not connected or the machine is off.",
+      "A firewall is blocking raw TCP connections to the machine.",
+      "The WASM runner was invoked without `--wasi inherit-network=true`."
+    ],
+    "fixes": [
+      "Verify the machine IP address on the machine's front panel display or your router's DHCP table.",
+      "Ensure your computer and the laser are on the same local network.",
+      "Disable VPN or ensure VPN allows LAN traffic to the machine's subnet.",
+      "If using the WASM runner, add `--wasi inherit-network=true` to the wasmtime command.",
+      "Alternatively, generate the .prn file without `--ip-addr` and send it manually via Epilog's Software Suite or the Epilog print driver."
+    ],
+    "tags": ["network", "send", "ip-addr", "tcp", "wasi"]
+  },
+  {
+    "id": "epilog-ts-absolute-speed-firmware",
+    "symptom": "Job runs but speed seems incorrect, or runner warns about firmware version for absolute speed strings",
+    "machines": [],
+    "causes": [
+      "Absolute speed strings (e.g., `\"50mm/s\"`) were introduced in PrintAPI v1.4.0 and have known bugs in some firmware versions.",
+      "The runner may silently misinterpret or reject absolute speed values on older firmware."
+    ],
+    "fixes": [
+      "Use integer percent values for speed (e.g., `50` meaning 50%) instead of absolute speed strings.",
+      "Update the machine firmware and runner to the latest version from Epilog's GitHub.",
+      "If you must use absolute speeds, verify the runner version matches your firmware version.",
+      "The `epilog_build_settings` tool warns when absolute speed strings are used in process inputs."
+    ],
+    "tags": ["speed", "firmware", "absolute-units", "1.4.0"]
+  },
+  {
+    "id": "epilog-ts-autofocus-type-mismatch",
+    "symptom": "Runner schema error about autofocus type — expected boolean but got string (or vice versa)",
+    "machines": [],
+    "causes": [
+      "Autofocus type differs by generator: Processes uses an enum string (`\"off\"`, `\"plunger\"`, `\"thickness\"`); Fusion/Legacy/G2 use a boolean.",
+      "Settings built for one generator were applied to a machine that uses a different generator."
+    ],
+    "fixes": [
+      "For Processes machines: set `autofocus` to `\"off\"`, `\"plunger\"`, or `\"thickness\"`.",
+      "For Fusion/Legacy/G2 machines: set `autofocus` to `true` or `false`.",
+      "Use `epilog_build_settings` — it automatically coerces and warns when the wrong type is passed."
+    ],
+    "tags": ["autofocus", "generator", "processes", "fusion", "legacy", "type-mismatch"]
+  }
+]

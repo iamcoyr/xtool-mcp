@@ -1,0 +1,140 @@
+# laser-mcp
+
+> Unofficial, open-source Model Context Protocol server and knowledge base for laser cutters and engravers. Machine specs, material settings with provenance, safety rules, and native project-file generation across multiple manufacturers.
+
+Not affiliated with, endorsed by, or supported by any laser manufacturer. Every material setting is a STARTING POINT: test on scrap, run extraction, never leave a laser unattended, and never cut PVC/vinyl.
+
+## Supported vendors
+
+- **xTool** (`xtool`) — documented / reverse-engineered format. Writes: .xcs, .svg. Job delivery: open-in-software. 14 machines, 103 settings rows. We generate .xcs project files that open directly in XCS/Studio. There is no published xTool API, so we cannot start, stop, or monitor a job — the user presses Start in xTool's own software.
+- **LightBurn** (`lightburn`) — official vendor API. Writes: .lbrn2. Job delivery: local-agent. 10 machines, 24 settings rows. We generate .lbrn2 project files and plan LightBurn UDP automation runs. The UDP commands (LOADFILE, START, etc.) must be executed by a local script on the same machine as LightBurn — the MCP server cannot open UDP sockets directly.
+- **Epilog Laser** (`epilog`) — official vendor API. Writes: .json, .svg. Job delivery: local-agent. 29 machines, 15 settings rows. Epilog publishes an official PrintAPI. This pack generates validated settings JSON + a colour-layered SVG + the exact runner command. The user runs Epilog's own runner locally (downloaded from Epilog's GitHub). We never redistribute Epilog software.
+- **Other platforms (knowledge only)** (`knowledge`) — guidance only. Writes: none. Job delivery: none. 26 machines, 15 settings rows. This pack provides machine specs, material guidance, safety notes, and workflow advice. It cannot generate job files and cannot control any machine. For GRBL-driven brands (Ortur, Atomstack, Sculpfun, Creality Falcon, Longer, TwoTrees, WeCreat), the LightBurn pack generates real .lbrn2 project files — use that instead. For Glowforge, design in their web app. For Trotec, the Ruby REST API is real and sanctioned but a client is not yet implemented here.
+
+## Endpoints
+
+- `https://laser-mcp.dblxl.workers.dev/mcp` — MCP over Streamable HTTP
+- `https://laser-mcp.dblxl.workers.dev/sse` — MCP over legacy SSE
+- `https://laser-mcp.dblxl.workers.dev/llms.txt` — this file
+- `https://laser-mcp.dblxl.workers.dev/llms-full.txt` — full knowledge dump
+- `https://laser-mcp.dblxl.workers.dev/health` — health check
+
+Local: `npx laser-mcp` (stdio).
+
+## Machines
+
+### xTool
+- xTool D1 (`xtool:d1`) — diode, 432x406mm
+- xTool D1 Pro (`xtool:d1-pro`) — diode, 430x400mm
+- xTool D1 Pro 2.0 (`xtool:d1-pro-2`) — diode, 430x400mm
+- xTool S1 Enclosed Diode Laser Cutter (`xtool:s1`) — diode, 498x319mm
+- xTool M1 (`xtool:m1`) — hybrid, 385x300mm
+- xTool M1 Ultra (`xtool:m1-ultra`) — hybrid, 300x300mm
+- xTool F1 (`xtool:f1`) — hybrid, 115x115mm
+- xTool F1 Ultra (`xtool:f1-ultra`) — hybrid, 220x220mm
+- xTool F2 Ultra (`xtool:f2-ultra`) — hybrid, 220x220mm
+- xTool F2 (`xtool:f2`) — hybrid, 115x115mm
+- xTool F2 Ultra UV (`xtool:f2-ultra-uv`) — infrared, 200x200mm
+- xTool P2 (P2S) 55W Desktop CO2 Laser Cutter (`xtool:p2`) — co2, 600x305mm
+- xTool P3 80W Flagship CO2 Laser Cutter (`xtool:p3`) — co2, 915x458mm
+- xTool MetalFab Laser Welder (`xtool:metalfab`) — fiber
+
+### LightBurn
+- GRBL Diode (Generic — Ortur / Atomstack / Sculpfun / Creality Falcon / Longer / TwoTrees class) (`lightburn:grbl-diode-generic`) — diode, 400x400mm
+- Ruida CO2 (Generic — standard DSP controller) (`lightburn:ruida-co2-generic`) — co2, 600x400mm
+- Thunder Laser (Ruida-based) (`lightburn:thunder-laser-ruida`) — co2, 900x600mm
+- Boss Laser (Ruida-based) (`lightburn:boss-laser-ruida`) — co2, 812x508mm
+- OMTech (Ruida-based) (`lightburn:omtech-ruida`) — co2, 700x500mm
+- Monport (Ruida-based) (`lightburn:monport-ruida`) — co2, 700x500mm
+- Aeon Laser / MIRA (Ruida-based) (`lightburn:aeon-mira-ruida`) — co2, 900x600mm
+- K40 / M2-Nano (Lihuiyu) — LightBurn NOT supported on stock board (`lightburn:k40-m2nano`) — co2, 310x220mm
+- JCZ / EzCad2 Galvo Fiber Laser (`lightburn:galvo-jcz-fiber`) — fiber, 110x110mm
+- Trocen AWC (Trocen/AWC708C class) (`lightburn:trocen-awc`) — co2, 700x500mm
+
+### Epilog Laser
+- Fusion Pro 24 (`epilog:pro24`) — hybrid
+- Fusion Pro 32 (`epilog:pro32`) — hybrid
+- Fusion Pro 36 (`epilog:pro36`) — hybrid
+- Fusion Pro 48 (`epilog:pro48`) — hybrid
+- Fusion Ascent 12 (`epilog:ascent12`) — co2
+- Fusion Ascent 24 (`epilog:ascent24`) — co2
+- Fusion Ascent 36 (`epilog:ascent36`) — co2
+- Fusion Edge 12 (`epilog:edge12`) — co2
+- Fusion Edge 24 (`epilog:edge24`) — co2
+- Fusion Edge 36 (`epilog:edge36`) — co2
+- Fusion Maker 12 (`epilog:maker12`) — co2
+- Fusion Maker 24 (`epilog:maker24`) — co2
+- Fusion Maker 36 (`epilog:maker36`) — co2
+- G100 Galvo 4x4 (`epilog:g100_4x4`) — fiber
+- G100 Galvo 6x6 (`epilog:g100_6x6`) — fiber
+- G2 Galvo (`epilog:g2`) — fiber
+- Fusion M2 32 (`epilog:fusion32_m2`) — hybrid
+- Fusion M2 40 (`epilog:fusion40_m2`) — hybrid
+- Fusion 32 (`epilog:fusion32`) — co2
+- Fusion 32 Fibermark (`epilog:fusion32_fibermark`) — fiber
+- Fusion 40 (`epilog:fusion40`) — co2
+- FiberMark 24 (`epilog:fibermark24`) — fiber
+- FiberMark 24 S2 (`epilog:fibermark24_s2`) — fiber
+- Zing 16 (`epilog:zing16`) — co2
+- Zing 24 (`epilog:zing24`) — co2
+- Helix 24 (`epilog:helix24`) — co2
+- Mini 18 (`epilog:mini18`) — co2
+- Mini 24 (`epilog:mini24`) — co2
+- Ext 36 (`epilog:ext36`) — co2
+
+### Other platforms (knowledge only)
+- Glowforge Aura (`knowledge:glowforge-aura`) — diode, 279x190mm
+- Glowforge Basic (`knowledge:glowforge-basic`) — co2, 495x279mm
+- Glowforge Plus (`knowledge:glowforge-plus`) — co2, 495x279mm
+- Glowforge Pro (`knowledge:glowforge-pro`) — co2, 495x279mm
+- Glowforge Spark (`knowledge:glowforge-spark`) — diode
+- Trotec Speedy 100 (`knowledge:trotec-speedy-100`) — co2, 610x305mm
+- Trotec Speedy 300 (`knowledge:trotec-speedy-300`) — co2, 726x432mm
+- Trotec Speedy 360 (`knowledge:trotec-speedy-360`) — co2, 889x508mm
+- Trotec Speedy 400 (`knowledge:trotec-speedy-400`) — co2, 1016x610mm
+- Trotec SP500 (`knowledge:trotec-sp500`) — co2
+- Trotec Rayjet (`knowledge:trotec-rayjet`) — co2
+- Universal Laser Systems VLS Series (`knowledge:uls-vls`) — co2
+- Universal Laser Systems PLS Series (`knowledge:uls-pls`) — co2
+- Universal Laser Systems ILS Series (`knowledge:uls-ils`) — co2
+- Kern HSE Series (`knowledge:kern-hse`) — co2
+- Kern OptiFlex (`knowledge:kern-optiflex`) — co2
+- Kern FiberCUT (`knowledge:kern-fibercut`) — fiber
+- Ortur Laser Master 3 (`knowledge:ortur-lm3`) — diode, 400x400mm
+- Atomstack X7 Pro (`knowledge:atomstack-x7`) — diode, 410x400mm
+- Sculpfun S30 (`knowledge:sculpfun-s30`) — diode, 410x420mm
+- Creality Falcon2 (`knowledge:creality-falcon2`) — diode, 400x415mm
+- Longer Ray5 (`knowledge:longer-ray5`) — diode, 400x400mm
+- TwoTrees TS2 (`knowledge:twotrees-ts2`) — diode, 450x450mm
+- WeCreat Vision (`knowledge:wecreat-vision`) — diode
+- Snapmaker Artisan / 2.0 (laser module) (`knowledge:snapmaker-artisan`) — diode
+- K40 / M2-Nano (`knowledge:k40-m2-nano`) — co2, 300x200mm
+
+## Guides
+
+- xTool Creative Space (XCS) vs xTool Studio (xtool/general) — https://support.xtool.com/learning-center
+- Laser Safety Essentials (xtool/general) — https://support.xtool.com/article/354
+- LightBurn UDP Automation Interface (lightburn/LightBurn) — https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/
+- LightBurn Layer Types: Cut, Scan, Image, Offset, Tool (lightburn/LightBurn) — https://docs.lightburnsoftware.com/latest/Guides/CutSettings/
+- DPI vs. Interval: Choosing Engrave Resolution in LightBurn (lightburn/LightBurn)
+- The .lbrn2 Format vs. the Older .lbrn Format (lightburn/LightBurn)
+- Connecting a Machine to LightBurn: Device Profiles (lightburn/LightBurn) — https://docs.lightburnsoftware.com/latest/Guides/DeviceSetup/
+- Epilog PrintAPI: Overview and Licensing Posture (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- The Four Epilog Generators: Which One Does Your Machine Use? (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Colour Filter Workflow: Mapping Artwork Layers to Laser Processes (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Engrave vs Vector vs Hatch: Process Types, Keys, and Units (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- 3D Engraving and Stamp Mode Recipes (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Running the Epilog PrintAPI CLI and Sending to a Machine (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Epilog Software Suite: Traditional Driver-Based Printing (epilog/Epilog Software Suite) — https://www.epiloglaser.com/tech-support/drivers-software.htm
+- Glowforge: what automation is and is not possible (knowledge/Glowforge App)
+- Trotec Ruby REST API: how to get started (knowledge/Ruby) — https://www.troteclaser.com/en/resources/blog/laser-software-automation-how-ruby-takes-you-from-manual-to-api
+- ULS: print-driver workflow and the hardware automation interface (knowledge/UCP) — https://www.ulsinc.com
+- Kern: KCAM and the CorelDRAW PDF export path (knowledge/KCAM) — https://www.kernlaser.com
+- If your machine runs LightBurn, use the LightBurn pack (knowledge/LightBurn) — https://lightburnsoftware.com
+- Snapmaker: Luban is open source, and the unofficial machine HTTP API (knowledge/Luban) — https://github.com/Snapmaker/Luban
+- Choosing a laser: cloud-locked vs open control (knowledge/general)
+- Diode vs CO2 vs fiber: what each can actually process (knowledge/general)
+
+## Safety
+
+Never laser: PVC/vinyl, ABS, polycarbonate, PTFE, HDPE, fiberglass, carbon fibre, polystyrene foam, galvanized or chrome-plated metal.

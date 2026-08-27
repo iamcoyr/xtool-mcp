@@ -1,0 +1,29 @@
+{
+  "name": "@laser-mcp/kernel",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Vendor-neutral core for laser-mcp: vendor pack contract, machine/material registry, safety layer, design IR, search, and the MCP registrar.",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./design": { "types": "./dist/design.d.ts", "import": "./dist/design.js" }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

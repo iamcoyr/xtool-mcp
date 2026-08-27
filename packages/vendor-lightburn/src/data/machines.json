@@ -1,0 +1,216 @@
+[
+  {
+    "id": "grbl-diode-generic",
+    "name": "GRBL Diode (Generic — Ortur / Atomstack / Sculpfun / Creality Falcon / Longer / TwoTrees class)",
+    "category": "diode",
+    "laser_power_w": [5, 10, 20, 40],
+    "work_area_mm": { "width": 400, "height": 400 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL"],
+    "connectivity": ["USB", "Wi-Fi (optional)"],
+    "controller": "grbl",
+    "key_features": [
+      "Open-source GRBL firmware (1.1f or later for LightBurn compatibility)",
+      "Diode laser modules (typically 450 nm blue)",
+      "LightBurn device type: GRBL",
+      "Wide accessory ecosystem (rotary, risers, air assist)",
+      "Machine-specific work area varies significantly by model"
+    ],
+    "release_era": null,
+    "product_url": null,
+    "notes": "This is a controller-class profile covering dozens of GRBL-based diode laser frames sold under various brands. Laser power, work area, and connectivity details vary by specific model — consult your machine's documentation. LightBurn device type should be set to 'GRBL'. Laser power values shown are representative of common module options.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "ruida-co2-generic",
+    "name": "Ruida CO2 (Generic — standard DSP controller)",
+    "category": "co2",
+    "laser_power_w": [40, 50, 60, 80, 100, 130, 150],
+    "work_area_mm": { "width": 600, "height": 400 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "RDWorks"],
+    "connectivity": ["USB", "Ethernet", "Wi-Fi (optional dongle)"],
+    "controller": "ruida",
+    "key_features": [
+      "Ruida RDC6442G/S or RDC6445G DSP controller (most common variants)",
+      "LightBurn device type: Ruida",
+      "Hardware autofocus (Z table) on many models",
+      "Passthrough door on many enclosures",
+      "Red-dot alignment laser pointer"
+    ],
+    "release_era": null,
+    "product_url": null,
+    "notes": "Controller-class profile. The Ruida DSP controller family powers most enclosed CO2 laser cutters from Chinese OEMs. Work area, tube wattage, and frame quality vary significantly by vendor and model. This profile covers the RDC6442/6445 controller generation. Set LightBurn device type to 'Ruida'.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "thunder-laser-ruida",
+    "name": "Thunder Laser (Ruida-based)",
+    "category": "co2",
+    "laser_power_w": [50, 60, 80, 100, 130],
+    "work_area_mm": { "width": 900, "height": 600 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "RDWorks"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "ruida",
+    "key_features": [
+      "Ruida DSP controller",
+      "Nova / Odin / Aurora model families",
+      "Large-format models up to 1300x900 mm",
+      "Professional build quality relative to generic OEMs",
+      "Dedicated LightBurn device profile available on Thunder's site"
+    ],
+    "release_era": null,
+    "product_url": "https://www.thunderlaserusa.com/",
+    "notes": "Thunder Laser machines use standard Ruida controllers and connect to LightBurn the same way as any other Ruida machine. Work area shown is representative of popular mid-range models; check the specific model spec sheet.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "boss-laser-ruida",
+    "name": "Boss Laser (Ruida-based)",
+    "category": "co2",
+    "laser_power_w": [60, 80, 100, 150],
+    "work_area_mm": { "width": 812, "height": 508 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "RDWorks"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "ruida",
+    "key_features": [
+      "Ruida DSP controller",
+      "LS, HP, and HS series models",
+      "US-based customer support",
+      "Pre-configured LightBurn profiles available"
+    ],
+    "release_era": null,
+    "product_url": "https://bosslaser.com/",
+    "notes": "Boss Laser machines use standard Ruida controllers. LightBurn device type: Ruida. Work area shown is for common LS-2440 class; verify for your specific model.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "omtech-ruida",
+    "name": "OMTech (Ruida-based)",
+    "category": "co2",
+    "laser_power_w": [40, 50, 60, 80, 100, 130],
+    "work_area_mm": { "width": 700, "height": 500 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "RDWorks"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "ruida",
+    "key_features": [
+      "Ruida DSP controller (typically RDC6442G)",
+      "Wide model range from K40-class to large-format",
+      "Popular entry-level CO2 brand",
+      "LightBurn compatible out of the box"
+    ],
+    "release_era": null,
+    "product_url": "https://omtechlaser.com/",
+    "notes": "OMTech sells a broad range of CO2 lasers, most using standard Ruida controllers. The 40W K40-class uses a different (Lihuiyu/M2-Nano) controller — see the K40 M2-Nano profile. Work area shown is representative of the popular Polar and mid-range models.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "monport-ruida",
+    "name": "Monport (Ruida-based)",
+    "category": "co2",
+    "laser_power_w": [40, 60, 80, 100, 130],
+    "work_area_mm": { "width": 700, "height": 500 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "RDWorks"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "ruida",
+    "key_features": [
+      "Ruida DSP controller on most models",
+      "Some models include a built-in camera",
+      "US warehouse and support"
+    ],
+    "release_era": null,
+    "product_url": "https://monportlaser.com/",
+    "notes": "Controller-class profile for Monport CO2 machines. Most use Ruida controllers and are fully LightBurn compatible. Verify controller type on your specific model as some lower-end units may differ.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "aeon-mira-ruida",
+    "name": "Aeon Laser / MIRA (Ruida-based)",
+    "category": "co2",
+    "laser_power_w": [60, 80, 100, 130],
+    "work_area_mm": { "width": 900, "height": 600 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "RDWorks"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "ruida",
+    "key_features": [
+      "Ruida DSP controller",
+      "MIRA 5 / MIRA 7 / MIRA 9 model families (bed size in tenths of a meter)",
+      "Professional-grade build",
+      "Auto-focus and camera options"
+    ],
+    "release_era": null,
+    "product_url": "https://www.aeonlaser.net/",
+    "notes": "Aeon MIRA series machines use Ruida controllers and are fully LightBurn compatible. Work area varies by model (MIRA 5 = 500×300 mm, MIRA 7 = 700×500 mm, MIRA 9 = 900×600 mm approx). Values above are for MIRA 9 class.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "k40-m2nano",
+    "name": "K40 / M2-Nano (Lihuiyu) — LightBurn NOT supported on stock board",
+    "category": "co2",
+    "laser_power_w": [40],
+    "work_area_mm": { "width": 310, "height": 220 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["K40 Whisperer"],
+    "connectivity": ["USB"],
+    "controller": "lihuiyu",
+    "key_features": [
+      "Lihuiyu M2-Nano controller (stock)",
+      "LightBurn does NOT support the M2-Nano controller",
+      "K40 Whisperer is the supported free software for the stock board",
+      "GRBL or Ruida board swap required to use LightBurn",
+      "Popular upgrade: Cohesion3D LaserBoard (Smoothieware) or Mini Gerbil (GRBL)"
+    ],
+    "release_era": null,
+    "product_url": null,
+    "notes": "IMPORTANT: LightBurn does not support the stock M2-Nano controller. If you want to use LightBurn with a K40 you must replace the controller board with a GRBL (e.g. Mini Gerbil, Cohesion3D) or Smoothieware-based board. After a board swap, set LightBurn device type to GRBL or Smoothieware as appropriate. The stock software is K40 Whisperer.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "galvo-jcz-fiber",
+    "name": "JCZ / EzCad2 Galvo Fiber Laser",
+    "category": "fiber",
+    "laser_power_w": [20, 30, 50, 60, 100],
+    "work_area_mm": { "width": 110, "height": 110 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "EzCad2"],
+    "connectivity": ["USB (BJJCZ board)"],
+    "controller": "galvo-jcz",
+    "key_features": [
+      "JCZ BJJCZ controller board (LMCV4 family)",
+      "LightBurn Galvo license required (separate from standard LightBurn)",
+      "Field lens determines working area (70mm, 110mm, 175mm, 220mm common)",
+      "MOPA variants allow pulse-width control for colour marking on metals",
+      "Typical applications: metal marking, annealing, deep engraving"
+    ],
+    "release_era": null,
+    "product_url": null,
+    "notes": "Controller-class profile for galvo fiber laser markers using the JCZ BJJCZ board (the most common EzCad2-compatible controller). LightBurn requires its separate Galvo license to drive these machines. Work area shown is for a standard 110 mm field lens; your machine's field lens determines actual area. Wattage ranges from 20W MOPA to 100W+ IPG/nLIGHT sources.",
+    "vendor_meta": { "class": "controller-profile" }
+  },
+  {
+    "id": "trocen-awc",
+    "name": "Trocen AWC (Trocen/AWC708C class)",
+    "category": "co2",
+    "laser_power_w": [60, 80, 100, 130],
+    "work_area_mm": { "width": 700, "height": 500 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "AutoLaser"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "trocen",
+    "key_features": [
+      "Trocen AWC controller (AWC708C Lite / Plus / AWC7824 etc.)",
+      "LightBurn device type: Trocen",
+      "Front-panel display for standalone operation",
+      "Found on some OEM CO2 machines as alternative to Ruida"
+    ],
+    "release_era": null,
+    "product_url": null,
+    "notes": "Controller-class profile for CO2 laser machines using Trocen AWC controllers. Less common than Ruida in Western markets but fully supported by LightBurn. Set LightBurn device type to 'Trocen'. Work area and power vary by the specific machine frame.",
+    "vendor_meta": { "class": "controller-profile" }
+  }
+]

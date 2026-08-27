@@ -1,0 +1,3458 @@
+# laser-mcp
+
+> Unofficial, open-source Model Context Protocol server and knowledge base for laser cutters and engravers. Machine specs, material settings with provenance, safety rules, and native project-file generation across multiple manufacturers.
+
+Not affiliated with, endorsed by, or supported by any laser manufacturer. Every material setting is a STARTING POINT: test on scrap, run extraction, never leave a laser unattended, and never cut PVC/vinyl.
+
+## Supported vendors
+
+- **xTool** (`xtool`) — documented / reverse-engineered format. Writes: .xcs, .svg. Job delivery: open-in-software. 14 machines, 103 settings rows. We generate .xcs project files that open directly in XCS/Studio. There is no published xTool API, so we cannot start, stop, or monitor a job — the user presses Start in xTool's own software.
+- **LightBurn** (`lightburn`) — official vendor API. Writes: .lbrn2. Job delivery: local-agent. 10 machines, 24 settings rows. We generate .lbrn2 project files and plan LightBurn UDP automation runs. The UDP commands (LOADFILE, START, etc.) must be executed by a local script on the same machine as LightBurn — the MCP server cannot open UDP sockets directly.
+- **Epilog Laser** (`epilog`) — official vendor API. Writes: .json, .svg. Job delivery: local-agent. 29 machines, 15 settings rows. Epilog publishes an official PrintAPI. This pack generates validated settings JSON + a colour-layered SVG + the exact runner command. The user runs Epilog's own runner locally (downloaded from Epilog's GitHub). We never redistribute Epilog software.
+- **Other platforms (knowledge only)** (`knowledge`) — guidance only. Writes: none. Job delivery: none. 26 machines, 15 settings rows. This pack provides machine specs, material guidance, safety notes, and workflow advice. It cannot generate job files and cannot control any machine. For GRBL-driven brands (Ortur, Atomstack, Sculpfun, Creality Falcon, Longer, TwoTrees, WeCreat), the LightBurn pack generates real .lbrn2 project files — use that instead. For Glowforge, design in their web app. For Trotec, the Ruby REST API is real and sanctioned but a client is not yet implemented here.
+
+## Endpoints
+
+- `https://laser-mcp.dblxl.workers.dev/mcp` — MCP over Streamable HTTP
+- `https://laser-mcp.dblxl.workers.dev/sse` — MCP over legacy SSE
+- `https://laser-mcp.dblxl.workers.dev/llms.txt` — this file
+- `https://laser-mcp.dblxl.workers.dev/llms-full.txt` — full knowledge dump
+- `https://laser-mcp.dblxl.workers.dev/health` — health check
+
+Local: `npx laser-mcp` (stdio).
+
+## Machines
+
+### xTool
+- xTool D1 (`xtool:d1`) — diode, 432x406mm
+- xTool D1 Pro (`xtool:d1-pro`) — diode, 430x400mm
+- xTool D1 Pro 2.0 (`xtool:d1-pro-2`) — diode, 430x400mm
+- xTool S1 Enclosed Diode Laser Cutter (`xtool:s1`) — diode, 498x319mm
+- xTool M1 (`xtool:m1`) — hybrid, 385x300mm
+- xTool M1 Ultra (`xtool:m1-ultra`) — hybrid, 300x300mm
+- xTool F1 (`xtool:f1`) — hybrid, 115x115mm
+- xTool F1 Ultra (`xtool:f1-ultra`) — hybrid, 220x220mm
+- xTool F2 Ultra (`xtool:f2-ultra`) — hybrid, 220x220mm
+- xTool F2 (`xtool:f2`) — hybrid, 115x115mm
+- xTool F2 Ultra UV (`xtool:f2-ultra-uv`) — infrared, 200x200mm
+- xTool P2 (P2S) 55W Desktop CO2 Laser Cutter (`xtool:p2`) — co2, 600x305mm
+- xTool P3 80W Flagship CO2 Laser Cutter (`xtool:p3`) — co2, 915x458mm
+- xTool MetalFab Laser Welder (`xtool:metalfab`) — fiber
+
+### LightBurn
+- GRBL Diode (Generic — Ortur / Atomstack / Sculpfun / Creality Falcon / Longer / TwoTrees class) (`lightburn:grbl-diode-generic`) — diode, 400x400mm
+- Ruida CO2 (Generic — standard DSP controller) (`lightburn:ruida-co2-generic`) — co2, 600x400mm
+- Thunder Laser (Ruida-based) (`lightburn:thunder-laser-ruida`) — co2, 900x600mm
+- Boss Laser (Ruida-based) (`lightburn:boss-laser-ruida`) — co2, 812x508mm
+- OMTech (Ruida-based) (`lightburn:omtech-ruida`) — co2, 700x500mm
+- Monport (Ruida-based) (`lightburn:monport-ruida`) — co2, 700x500mm
+- Aeon Laser / MIRA (Ruida-based) (`lightburn:aeon-mira-ruida`) — co2, 900x600mm
+- K40 / M2-Nano (Lihuiyu) — LightBurn NOT supported on stock board (`lightburn:k40-m2nano`) — co2, 310x220mm
+- JCZ / EzCad2 Galvo Fiber Laser (`lightburn:galvo-jcz-fiber`) — fiber, 110x110mm
+- Trocen AWC (Trocen/AWC708C class) (`lightburn:trocen-awc`) — co2, 700x500mm
+
+### Epilog Laser
+- Fusion Pro 24 (`epilog:pro24`) — hybrid
+- Fusion Pro 32 (`epilog:pro32`) — hybrid
+- Fusion Pro 36 (`epilog:pro36`) — hybrid
+- Fusion Pro 48 (`epilog:pro48`) — hybrid
+- Fusion Ascent 12 (`epilog:ascent12`) — co2
+- Fusion Ascent 24 (`epilog:ascent24`) — co2
+- Fusion Ascent 36 (`epilog:ascent36`) — co2
+- Fusion Edge 12 (`epilog:edge12`) — co2
+- Fusion Edge 24 (`epilog:edge24`) — co2
+- Fusion Edge 36 (`epilog:edge36`) — co2
+- Fusion Maker 12 (`epilog:maker12`) — co2
+- Fusion Maker 24 (`epilog:maker24`) — co2
+- Fusion Maker 36 (`epilog:maker36`) — co2
+- G100 Galvo 4x4 (`epilog:g100_4x4`) — fiber
+- G100 Galvo 6x6 (`epilog:g100_6x6`) — fiber
+- G2 Galvo (`epilog:g2`) — fiber
+- Fusion M2 32 (`epilog:fusion32_m2`) — hybrid
+- Fusion M2 40 (`epilog:fusion40_m2`) — hybrid
+- Fusion 32 (`epilog:fusion32`) — co2
+- Fusion 32 Fibermark (`epilog:fusion32_fibermark`) — fiber
+- Fusion 40 (`epilog:fusion40`) — co2
+- FiberMark 24 (`epilog:fibermark24`) — fiber
+- FiberMark 24 S2 (`epilog:fibermark24_s2`) — fiber
+- Zing 16 (`epilog:zing16`) — co2
+- Zing 24 (`epilog:zing24`) — co2
+- Helix 24 (`epilog:helix24`) — co2
+- Mini 18 (`epilog:mini18`) — co2
+- Mini 24 (`epilog:mini24`) — co2
+- Ext 36 (`epilog:ext36`) — co2
+
+### Other platforms (knowledge only)
+- Glowforge Aura (`knowledge:glowforge-aura`) — diode, 279x190mm
+- Glowforge Basic (`knowledge:glowforge-basic`) — co2, 495x279mm
+- Glowforge Plus (`knowledge:glowforge-plus`) — co2, 495x279mm
+- Glowforge Pro (`knowledge:glowforge-pro`) — co2, 495x279mm
+- Glowforge Spark (`knowledge:glowforge-spark`) — diode
+- Trotec Speedy 100 (`knowledge:trotec-speedy-100`) — co2, 610x305mm
+- Trotec Speedy 300 (`knowledge:trotec-speedy-300`) — co2, 726x432mm
+- Trotec Speedy 360 (`knowledge:trotec-speedy-360`) — co2, 889x508mm
+- Trotec Speedy 400 (`knowledge:trotec-speedy-400`) — co2, 1016x610mm
+- Trotec SP500 (`knowledge:trotec-sp500`) — co2
+- Trotec Rayjet (`knowledge:trotec-rayjet`) — co2
+- Universal Laser Systems VLS Series (`knowledge:uls-vls`) — co2
+- Universal Laser Systems PLS Series (`knowledge:uls-pls`) — co2
+- Universal Laser Systems ILS Series (`knowledge:uls-ils`) — co2
+- Kern HSE Series (`knowledge:kern-hse`) — co2
+- Kern OptiFlex (`knowledge:kern-optiflex`) — co2
+- Kern FiberCUT (`knowledge:kern-fibercut`) — fiber
+- Ortur Laser Master 3 (`knowledge:ortur-lm3`) — diode, 400x400mm
+- Atomstack X7 Pro (`knowledge:atomstack-x7`) — diode, 410x400mm
+- Sculpfun S30 (`knowledge:sculpfun-s30`) — diode, 410x420mm
+- Creality Falcon2 (`knowledge:creality-falcon2`) — diode, 400x415mm
+- Longer Ray5 (`knowledge:longer-ray5`) — diode, 400x400mm
+- TwoTrees TS2 (`knowledge:twotrees-ts2`) — diode, 450x450mm
+- WeCreat Vision (`knowledge:wecreat-vision`) — diode
+- Snapmaker Artisan / 2.0 (laser module) (`knowledge:snapmaker-artisan`) — diode
+- K40 / M2-Nano (`knowledge:k40-m2-nano`) — co2, 300x200mm
+
+## Guides
+
+- xTool Creative Space (XCS) vs xTool Studio (xtool/general) — https://support.xtool.com/learning-center
+- Laser Safety Essentials (xtool/general) — https://support.xtool.com/article/354
+- LightBurn UDP Automation Interface (lightburn/LightBurn) — https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/
+- LightBurn Layer Types: Cut, Scan, Image, Offset, Tool (lightburn/LightBurn) — https://docs.lightburnsoftware.com/latest/Guides/CutSettings/
+- DPI vs. Interval: Choosing Engrave Resolution in LightBurn (lightburn/LightBurn)
+- The .lbrn2 Format vs. the Older .lbrn Format (lightburn/LightBurn)
+- Connecting a Machine to LightBurn: Device Profiles (lightburn/LightBurn) — https://docs.lightburnsoftware.com/latest/Guides/DeviceSetup/
+- Epilog PrintAPI: Overview and Licensing Posture (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- The Four Epilog Generators: Which One Does Your Machine Use? (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Colour Filter Workflow: Mapping Artwork Layers to Laser Processes (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Engrave vs Vector vs Hatch: Process Types, Keys, and Units (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- 3D Engraving and Stamp Mode Recipes (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Running the Epilog PrintAPI CLI and Sending to a Machine (epilog/PrintAPI) — https://github.com/EpilogLaserCorp/epilog-print-api-release
+- Epilog Software Suite: Traditional Driver-Based Printing (epilog/Epilog Software Suite) — https://www.epiloglaser.com/tech-support/drivers-software.htm
+- Glowforge: what automation is and is not possible (knowledge/Glowforge App)
+- Trotec Ruby REST API: how to get started (knowledge/Ruby) — https://www.troteclaser.com/en/resources/blog/laser-software-automation-how-ruby-takes-you-from-manual-to-api
+- ULS: print-driver workflow and the hardware automation interface (knowledge/UCP) — https://www.ulsinc.com
+- Kern: KCAM and the CorelDRAW PDF export path (knowledge/KCAM) — https://www.kernlaser.com
+- If your machine runs LightBurn, use the LightBurn pack (knowledge/LightBurn) — https://lightburnsoftware.com
+- Snapmaker: Luban is open source, and the unofficial machine HTTP API (knowledge/Luban) — https://github.com/Snapmaker/Luban
+- Choosing a laser: cloud-locked vs open control (knowledge/general)
+- Diode vs CO2 vs fiber: what each can actually process (knowledge/general)
+
+## Safety
+
+Never laser: PVC/vinyl, ABS, polycarbonate, PTFE, HDPE, fiberglass, carbon fibre, polystyrene foam, galvanized or chrome-plated metal.
+
+
+---
+
+# Full knowledge base
+
+## Vendor capabilities
+
+### xTool (xtool)
+
+Diode, CO2, fiber and hybrid desktop machines (D1, S1, M1, F1/F2, P-series) driven by xTool Creative Space (XCS) or xTool Studio. No official API exists, so automation is via the community-reverse-engineered .xcs project format.
+
+- Automation tier: documented (documented / reverse-engineered format)
+- Vendor-sanctioned: no
+- Writes: .xcs, .svg
+- Reads: .xcs, .svg
+- Job delivery: open-in-software
+- We generate .xcs project files that open directly in XCS/Studio. There is no published xTool API, so we cannot start, stop, or monitor a job — the user presses Start in xTool's own software.
+- Docs: https://support.xtool.com/learning-center
+
+> Unofficial community project. Not affiliated with, endorsed by, or supported by Makeblock/xTool. The .xcs format is not publicly documented and is implemented from community reverse-engineering, so a generated file may not match every Studio/XCS version — always open it and verify the canvas and parameters before running a job.
+
+### LightBurn (lightburn)
+
+Cross-brand laser control software supporting Ruida CO2, GRBL diode, Trocen, and JCZ galvo machines. Generates .lbrn2 project files and plans UDP automation sequences.
+
+- Automation tier: official-api (official vendor API)
+- Vendor-sanctioned: yes
+- Writes: .lbrn2
+- Reads: .lbrn2
+- Job delivery: local-agent
+- We generate .lbrn2 project files and plan LightBurn UDP automation runs. The UDP commands (LOADFILE, START, etc.) must be executed by a local script on the same machine as LightBurn — the MCP server cannot open UDP sockets directly.
+- Docs: https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/
+
+> Unofficial community project. Not affiliated with or endorsed by LightBurn Software LLC. The .lbrn2 format is not officially documented and is implemented from community reverse-engineering. Always verify generated files in LightBurn's preview pane before running a laser job. Test on scrap material first.
+
+### Epilog Laser (epilog)
+
+Epilog Laser support via the official PrintAPI. Generates validated settings JSON + colour-layered SVG + runner command. You run Epilog's own runner locally — we never ship their software.
+
+- Automation tier: official-api (official vendor API)
+- Vendor-sanctioned: yes
+- Writes: .json, .svg
+- Reads: none
+- Job delivery: local-agent
+- Epilog publishes an official PrintAPI. This pack generates validated settings JSON + a colour-layered SVG + the exact runner command. The user runs Epilog's own runner locally (downloaded from Epilog's GitHub). We never redistribute Epilog software.
+- Docs: https://github.com/EpilogLaserCorp/epilog-print-api-release, https://www.epiloglaser.com/laser-machines/laser-features/print-api/
+
+> Unofficial community project. Not affiliated with or endorsed by Epilog Laser. Epilog's PrintAPI is their official, sanctioned interface — we use it correctly and with permission. However the PrintAPI runner itself is proprietary-licensed by Epilog and is NOT redistributed here. Download it yourself from https://github.com/EpilogLaserCorp/epilog-print-api-release. This pack only produces its own input files (settings JSON, SVG) and CLI invocations.
+
+### Other platforms (knowledge only) (knowledge)
+
+Knowledge-only pack covering laser platforms with no usable local automation surface: Glowforge (cloud-locked), Trotec (Ruby REST API — real but not yet implemented), Universal Laser Systems (print-driver), Kern (KCAM). Also covers GRBL-class diode brands (Ortur, Atomstack, Sculpfun, Creality Falcon, Longer, TwoTrees, WeCreat, Snapmaker, K40/M2-Nano) with routing advice — these are driven by LightBurn and the LightBurn pack generates real files for them.
+
+- Automation tier: knowledge (guidance only)
+- Vendor-sanctioned: no
+- Writes: none
+- Reads: none
+- Job delivery: none
+- This pack provides machine specs, material guidance, safety notes, and workflow advice. It cannot generate job files and cannot control any machine. For GRBL-driven brands (Ortur, Atomstack, Sculpfun, Creality Falcon, Longer, TwoTrees, WeCreat), the LightBurn pack generates real .lbrn2 project files — use that instead. For Glowforge, design in their web app. For Trotec, the Ruby REST API is real and sanctioned but a client is not yet implemented here.
+- Docs: https://www.troteclaser.com/en/resources/blog/laser-software-automation-how-ruby-takes-you-from-manual-to-api, https://www.troteclaser.com/en-us/helpcenter/software/ruby/ruby-2-9, https://github.com/Snapmaker/Luban, https://www.scorchworks.com/K40whisperer/, https://github.com/meerk40t/meerk40t
+
+> Unofficial community project, not affiliated with or endorsed by Glowforge Inc., Trotec Laser, Universal Laser Systems, Kern Laser Systems, Ortur, Atomstack, Sculpfun, Creality, Longer, TwoTrees, WeCreat, Snapmaker, or any other manufacturer named in this pack. Specifications and API information are from public sources and may be out of date — verify against the vendor before purchase or operation. No warranty is provided for the accuracy of material settings; always test on scrap first.
+
+
+## Machine specifications
+
+### xTool D1 (xtool:d1)
+
+- Category: diode
+- Laser power options: 5, 10, 20W
+- Work area: 432 x 406 mm
+- Controller: unspecified
+- Software: XCS
+- Connectivity: USB, Wi-Fi, TF card
+- Features: Compressed spot laser technology (0.08mm spot size); Twin-beam laser design on 10W/20W modules for higher effective power; All-steel wheel and shaft drive for accuracy and durability; Interchangeable 5W/10W/20W diode laser modules (8-pin connector, not interchangeable with D1 Pro's 9-pin modules); Offline operation via TF card; Optional rotary attachment and risers for cylindrical/taller objects
+- Notes: Original/base model (Red Dot Design Award winner 2022). Distinct from D1 Pro: uses an 8-pin laser-module connector (D1 Pro uses 9-pin) so modules are not interchangeable, and D1 has fewer safety features (basic tilt alarm only; no flame detector or limit switches). Max routing speed is officially cited by xTool support as 100mm/s, though multiple third-party spec sheets and older regional blog posts cite 160-200mm/s (~10,000mm/min) for the 10W/20W heads -- this discrepancy could not be fully resolved; treat 100mm/s as the more authoritative figure from xTool's own 'Differences between D1 and D1 Pro' support article. Entire D Series (D1, D1 Pro, D1 Pro 2.0) was discontinued by xTool effective January 1, 2025, with legacy accessory support continuing through approximately January 2026. As of this July 2026 research, D1 is no longer sold new on xtool.com; included here as a notable discontinued model per task instructions. product_url is the historical canonical page, which may show a discontinuation notice or redirect.
+- https://www.xtool.com/products/portable-diode-laserbox-d1-for-laser-engraving-laser-cutting
+
+### xTool D1 Pro (xtool:d1-pro)
+
+- Category: diode
+- Laser power options: 5, 10, 20, 40W
+- Work area: 430 x 400 mm
+- Controller: unspecified
+- Software: XCS
+- Connectivity: USB, Wi-Fi, TF card
+- Features: Dual-beam/compressed-spot diode technology for higher effective power per watt; Position limit switches, flame detector, and tilt/shake alarm; Interchangeable plug-and-play 5W/10W/20W/40W laser modules (9-pin connector), plus optional 2W 1064nm infrared add-on module; Up to 400mm/s routing speed; Stackable risers (up to 190mm+ height with 2 sets) for taller objects; 4-in-1 RA2 Pro rotary attachment support (roller, chuck, sphere, ring modes)
+- Notes: First-generation D1 Pro (sometimes called 'D1 Pro 1.0' in support docs to distinguish from the 2.0 hardware revision). Work area and laser spot size vary by installed module: 430x400mm/0.06x0.06mm (5W), 430x400mm/0.08x0.06mm (10W), 430x390mm/0.08x0.10mm (20W), 430x348mm (expandable to 909x430mm with Extension Kit)/0.10x0.15mm (40W); the 40W module was released later (~2023) as a separate octa-diode upgrade kit. The 40W and 1064nm IR modules are separately-sold add-ons, not bundled by default. D1 Pro was later superseded by a 2.0 hardware revision (see 'd1-pro-2' entry) sharing the same marketing name and core laser specs. Entire D Series discontinued effective January 1, 2025; not sold new on xtool.com as of this July 2026 research, though legacy accessories were committed through approximately January 2026.
+- https://www.xtool.com/products/portable-diode-laserbox-d1-for-laser-engraving-laser-cutting-10w
+
+### xTool D1 Pro 2.0 (xtool:d1-pro-2)
+
+- Category: diode
+- Laser power options: 5, 10, 20, 40W
+- Work area: 430 x 400 mm
+- Controller: unspecified
+- Software: XCS
+- Connectivity: USB, Wi-Fi, TF card
+- Features: Adds a physical emergency-stop switch (new vs. original D1 Pro) triggered by flame, smoke, or tipping detection; Gyroscope-based tip/tilt sensor for auto-stop and alarm; Redesigned light shield to reduce smoke/dust contamination of laser lenses; Improved gantry structure for better rigidity/precision; Optional 40W dual-diode upgrade and optional 2W 1064nm infrared add-on module; 4-in-1 RA2 Pro rotary attachment and stackable risers; Up to 400mm/s routing speed and 0.01mm motion precision
+- Notes: IMPORTANT: 'D1 Pro 2.0' is not sold under a separately-named/separately-URLed SKU on xtool.com -- it is a hardware revision within the 'D1 Pro' product family (adds emergency-stop switch, gyroscope tip sensor, improved light shield/gantry, ~2023), and the same product_url historically hosted both 1.0 and 2.0 hardware as purchase-time variants. Core laser specs (power options, work area, spot size, speed) are identical to first-gen D1 Pro for equivalent wattage modules -- the 2.0 revision changed safety/build hardware, not laser performance. An Ethernet connectivity option appeared in one product page's spec table but is far less consistently documented than USB/Wi-Fi/TF card across support articles, so it was omitted here as lower-confidence; if the catalog wants maximal coverage, Ethernet could be added with a confidence caveat. Entire D Series discontinued effective January 1, 2025; not sold new on xtool.com as of this July 2026 research.
+- https://www.xtool.com/products/portable-diode-laserbox-d1-for-laser-engraving-laser-cutting-10w
+
+### xTool S1 Enclosed Diode Laser Cutter (xtool:s1)
+
+- Category: diode
+- Laser power options: 10, 20, 40W
+- Work area: 498 x 319 mm
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB, Wi-Fi
+- Features: Enclosed Class 1 laser safety with lid-open auto-stop and 5-direction flame detection; Switchable 10W/20W/40W diode modules plus optional 2W 1064nm IR module for metal/plastic engraving; 600 mm/s max working speed with aerospace-grade aluminum frame rails; Pin-point absolute-coordinate positioning (no camera needed) for precise placement; Auto-focus system with electric Z-axis and multi-point 3D focus ranging; Optional Automatic Conveyor Feeder accessory (not a native pass-through) for feeding material up to ~3000mm long, ~14mm thick; optional riser base and RA2 Pro rotary attachment
+- Notes: Laser-only, enclosed machine (not a hybrid laser+blade device) -- category confirmed as 'diode'. The 2W 1064nm IR module is a separate add-on head for metal/plastic marking, included in laser_power_w for completeness though it is functionally distinct from the visible-light 10/20/40W heads. Work area varies slightly by installed module (~498x319mm for 40W vs ~498x330mm for 20W/10W); the 40W figure is used as the flagship spec. S1 has NO native pass-through slot; max_pass_through_thickness_mm is set to null here because the ~14mm/3000mm figure only applies via the separately-purchased Automatic Conveyor Feeder accessory, not the base unit -- a looser reading could set this to 14 if accessory-enabled capability counts, but null better reflects out-of-box capability. No confirmed dedicated Ethernet port for S1 (xTool support states physical Ethernet ports are 'currently only applicable to the P Series and Apparel printer'); IP-over-Wi-Fi is possible but distinct from a wired port, so Ethernet is omitted from connectivity. Supports both legacy XCS and the newer xTool Studio app.
+- https://www.xtool.com/products/xtool-s1-laser-cutter
+
+### xTool M1 (xtool:m1)
+
+- Category: hybrid
+- Laser power options: 5, 10W
+- Work area: 385 x 300 mm
+- Controller: unspecified
+- Software: XCS
+- Connectivity: USB, Wi-Fi
+- Features: Combines a diode laser with a mechanical blade cutter (vinyl/paper/stickers) in one enclosure -- marketed by xTool as 'the world's first hybrid desktop laser cutter'; Switchable laser (engrave/cut) and blade-cut processing modes in the same footprint; 16MP smart camera for object positioning and material preview; 0.01mm engraving accuracy, 0.08x0.08mm laser spot size; Auto-focus laser module; optional riser base (engrave objects up to ~120mm tall) and rotary attachment support; Officially discontinued -- removed from xTool's regional online stores between April-August 2025
+- Notes: CATEGORY JUDGMENT CALL: set to 'hybrid' per task instruction (M1 combines two distinct PROCESSING mechanisms -- laser + mechanical blade -- matching xTool's own 'hybrid' marketing language). However, the underlying laser engine is a single diode-laser technology (not a multi-laser-type combo like CO2+diode, which 'hybrid' more commonly denotes in laser taxonomies) -- if 'category' is meant to describe laser TYPE rather than overall machine function, 'diode' would be the stricter technical answer. Wattage is exactly 5W or 10W (no other options; not user-upgradeable between tiers). Work area is 385x300mm in laser mode but shrinks to 365x300mm in blade-cut mode -- the laser-mode figure is used as 'standard' per task instruction. No pass-through slot (confirmed via xTool's own M1-vs-Glowforge-Aura comparison, which lists M1's passthrough as none). Officially discontinued per xTool's 'M1 Announcement' pages (phased out region-by-region April-August 2025); original US product URL now 404s, so the EU listing is used as best-available canonical URL. Driver is RNDIS (confirmed via multiple official xTool driver-support articles explicitly listing 'RNDIS Driver: For F1 Ultra, F1, M1 Ultra, M1, P2 Series'), NOT CH340 as might be assumed by analogy to D1's naming -- CH340 is explicitly D-Series-only per the same docs. Only XCS is listed on the official spec sheet (unofficial/unsupported LightBurn workaround exists but xTool disclaims full compatibility, so not counted as supported here).
+- https://www.xtool.eu/products/xtool-m1-10w-smart-2-in-1-laser-engraver-and-vinyl-cutter
+
+### xTool M1 Ultra (xtool:m1-ultra)
+
+- Category: hybrid
+- Laser power options: 10, 20W
+- Work area: 300 x 300 mm
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB, Wi-Fi
+- Features: 'World's first 4-in-1 craft machine': diode laser engraving/cutting, mechanical blade cutting, inkjet printing (CMY, optional add-on), and pen drawing, all switchable in ~3 seconds; Four interchangeable blade types: fine-point (1.5mm), cutting/tapered (2.5mm), rotary (fabrics, optional), foil transfer tip (optional); 10W or 20W switchable diode laser module; 20W cuts up to 10mm basswood in one pass; No built-in camera -- uses patented Pin-point Positioning instead; 400 mm/s max engraving speed (vs 250mm/s on original M1); Supports 1,000+ materials across its 4 modes
+- Notes: CATEGORY JUDGMENT CALL: same caveat as M1 (see that entry) -- set to 'hybrid' per task instruction, though the laser engine itself is a single diode technology; M1 Ultra is an even weaker fit for 'hybrid' in the CO2+diode sense since it adds THREE non-laser processes (blade, inkjet, pen), not just one. Wattage is exactly 10W or 20W (no 5W tier, unlike original M1). Work area is mode-dependent: laser 300x300mm (used as 'standard'), blade cutting/tapered mode ~295x295mm, inkjet ~294-298mm, pen 300x300mm -- laser-mode figure notably smaller than M1's 385x300mm despite M1 Ultra being the newer/larger-footprint machine (a verified spec tradeoff, not a research error). No pass-through slot (fully enclosed craft machine with fixed baseplate). Shows 'Out of Stock' for the base US SKU at various points but is an active (not discontinued) product, unlike M1. Supports both XCS and xTool Studio per its official User Guide. Driver is RNDIS (confirmed via official driver-support articles), not CH340.
+- https://www.xtool.com/products/xtool-m1-ultra-the-worlds-first-4-in-1-craft-machine
+
+### xTool F1 (xtool:f1)
+
+- Category: hybrid
+- Laser power options: 10W
+- Work area: 115 x 115 mm
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB, Wi-Fi
+- Features: Dual laser as standard equipment: 10W 455nm diode + 2W 1064nm infrared (fires one at a time, auto-switched, not simultaneous); Handheld/portable design (~4.6 kg, carry handle); Up to 4000 mm/s engraving speed via galvanometer system; Fully enclosed, laser-light-filtering cover with built-in fan/air purifier; Manual and auto-focus with live high-speed preview; Optional Slide Extension accessory expands work area to 115 x 400mm (not a built-in pass-through)
+- Notes: CATEGORY JUDGMENT CALL: dual laser (10W diode + 2W infrared) is standard/always included on the base F1 SKU (distinct from a diode-only 'F1 Lite' variant), so 'hybrid' is used rather than 'diode'. laser_power_w reports only the diode (10W); the 2W 1064nm infrared module is noted separately in key_features since the schema has one power array. No built-in camera on base F1 (confirmed via official xtool.com comparison table: 'Built-in Camera: No' for F1 vs 'Yes' for F1 Ultra) -- be careful not to conflate F1 with F2's 50MP camera feature. Max cut depth (not pass-through) is ~8mm basswood / 5-6mm black acrylic with the diode laser; the infrared laser can only engrave metal (~0.05mm max depth), not cut it. Supports XCS, xTool Studio, and third-party LightBurn.
+- https://www.xtool.com/products/xtool-f1
+
+### xTool F1 Ultra (xtool:f1-ultra)
+
+- Category: hybrid
+- Laser power options: 20W
+- Work area: 220 x 220 mm
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB, Wi-Fi
+- Features: Dual laser as standard equipment: 20W 455nm diode + 20W 1064nm true fiber laser (not DPSS); Up to 10,000 mm/s max processing speed; Built-in camera above the work area for snapshot/live preview and positioning (megapixel spec not confirmed by official docs); Touchscreen controller with 7GB onboard storage for offline processing; Auto-focus with camera + manual two-dot alignment; Optional Auto Streamline Conveyor accessory (not built-in) extends processing area to 220x500mm, max material thickness ~81.5mm through the conveyor
+- Notes: Both lasers (20W diode + 20W fiber/infrared) are standard equipment, so 'hybrid' is used. laser_power_w reports only the diode (20W at 445nm); the fiber laser is a separate 20W module at 1064nm, noted in key_features. Internal working area is 220x220x145mm (WxDxH) per the official User Guide; the 220x500mm figure only applies with the separately-purchased Auto Streamline Conveyor accessory, so max_pass_through_thickness_mm is null for the base machine rather than the accessory's ~81.5mm figure. Camera resolution could not be confirmed with a specific megapixel number -- marketing pages contain '16MP' and '50MP' camera mentions that appear (on close reading) to actually describe the unrelated P2 and F2 models respectively in comparison contexts; the dedicated F1 Ultra support article confirms a camera exists but states no MP figure, so none is reported here to avoid inventing a spec. Supports XCS, xTool Studio, and LightBurn (unlike F2 Ultra, which dropped LightBurn support).
+- https://www.xtool.com/products/xtool-f1-ultra-20w-fiber-diode-dual-laser-engraver
+
+### xTool F2 Ultra (xtool:f2-ultra)
+
+- Category: hybrid
+- Laser power options: 40W
+- Work area: 220 x 220 mm
+- Controller: unspecified
+- Software: Studio
+- Connectivity: USB, Wi-Fi
+- Features: Dual laser as standard equipment: 40W 445nm blue diode + 60W 1064nm infrared MOPA fiber laser -- larger enclosed desktop unit, not handheld/portable like F1 series; MOPA (Master Oscillator Power Amplifier) fiber laser with adjustable pulse width (2-500ns) and frequency (30kHz-4000kHz) for color marking on metals; Up to 15,000 mm/s max processing speed; Dual 48MP cameras for smart preview/auto-positioning; Single-laser variant available ('F2 Ultra (Single)') with only the 60W MOPA fiber laser, no diode; 7GB onboard storage for offline processing; optional Auto Streamline Conveyor accessory extends processing area to 220x500mm; No longer compatible with LightBurn (dropped by xTool for data-security reasons); Studio-only, not compatible with legacy XCS
+- Notes: Both lasers (40W diode + 60W MOPA fiber) ship standard on the dual-laser SKU, so 'hybrid' is used; a separate single-laser-only 'F2 Ultra (Single)' SKU also exists (not covered as its own catalog entry here). laser_power_w reports only the diode (40W); the MOPA fiber laser is a separate 60W 1064nm module, noted in key_features. Internal working area is 220x220mm; the 220x500mm figure only applies with the optional Auto Streamline Conveyor accessory (shared with F1 Ultra's conveyor, ~81.5mm max material thickness), so max_pass_through_thickness_mm is null for the base machine. Software: official docs (support.xtool.com/article/2909) state F2/F2 Ultra/F2 Ultra UV are supported ONLY by the newer xTool Studio app, NOT legacy XCS -- this differs from earlier F-series machines and is an important distinction. Driver could not be confirmed: xTool's official RNDIS driver list explicitly names 'F1 Ultra, F1, M1 Ultra, M1, P2 Series' and does not include F2/F2 Ultra, so RNDIS was not assumed; left null rather than guessed. No TF/SD card slot found (7GB internal storage, expandable only via external USB drive).
+- https://www.xtool.com/products/xtool-f2-ultra-60w-mopa-40w-diode-dual-laser-engraver
+
+### xTool F2 (xtool:f2)
+
+- Category: hybrid
+- Laser power options: 15W
+- Work area: 115 x 115 mm
+- Controller: unspecified
+- Software: Studio
+- Connectivity: USB, Wi-Fi
+- Features: Dual laser as standard equipment: 15W blue diode (445±15nm, non-metals) + 5W infrared (1064±5nm, metal marking, average power figures); Built-in 50MP autofocus camera with live 1:1 workspace preview, visual alignment, one-click auto-fill, batch processing; Engraving/cutting speed up to 6,000mm/s; Standard work area 115x115mm; expandable to 115x400mm with optional Slide Extension accessory; Maximum processing height 120mm; Successor to F1; starts at $1,499 (US); works exclusively with xTool Studio -- LightBurn support removed for data-security reasons; Supports curved-surface engraving, relief/embossment, and color engraving on stainless steel/titanium/copper via the IR laser
+- Notes: Non-Ultra successor to F1, announced ~October 2025. Combines a 15W diode and 5W infrared laser as standard (non-optional) equipment, mirroring the F1/F1 Ultra pattern, so 'hybrid' is used rather than 'diode' or 'infrared' alone. laser_power_w reports only the diode (15W); the 5W 1064nm infrared laser (engrave-only on metal, cannot cut metal) is noted in key_features. No TF/SD card offline slot found (unlike D-series machines); offline-adjacent workflow instead uses an optional Touchscreen Controller accessory and USB-drive file export. Driver could not be confirmed -- not listed in any official CH340/GD32/RNDIS driver-mapping document; xTool Studio handles driver installation generically without naming a chipset in available docs, so left null rather than guessed. max_pass_through_thickness_mm is null since F2 is an enclosed desktop unit with a max processing height (120mm) rather than a pass-through mechanism.
+- https://www.xtool.com/products/xtool-f2-5w-ir-15w-diode-portable-dual-laser-engraver
+
+### xTool F2 Ultra UV (xtool:f2-ultra-uv)
+
+- Category: infrared
+- Laser power options: 5W
+- Work area: 200 x 200 mm
+- Controller: unspecified
+- Software: Studio
+- Connectivity: USB, Wi-Fi
+- Features: Single 5W UV laser (355±5nm, frequency-converted solid-state source) -- this is the ONLY laser on this machine (no diode option, unlike F2 Ultra); 'Cold processing': UV photons break molecular bonds rather than using heat, enabling engraving of heat-sensitive materials (glass, crystal, PE/PP/ABS/EVA/PET plastics) without melting or burning; Signature 3D sub-surface ('inner') engraving inside glass/crystal, plus fine surface engraving, embossing, and precision cutting (wood up to 15mm, acrylic up to 12mm, glass up to 1mm); Dual 48MP cameras with intelligent autofocus (camera + laser rangefinder), 0.2mm positioning accuracy; Maximum processing speed 15,000mm/s; separate smaller 70x70mm inner-engraving work area (requires a different lens) alongside the main 200x200mm surface-engraving area; No metal cutting capability; limited/unstable color marking on metal, not comparable to MOPA fiber lasers; Sold in Class 1 (enclosed, no e-stop) and Class 4 (with key + emergency stop + inner-engraving pack) safety variants
+- Notes: CATEGORY CAVEAT (important): this machine has only ONE laser (5W UV, 355nm) -- research (official xTool F-Series comparison blog stating the diode laser is on 'all F machine models except the F2 Ultra UV'; official spec table listing a single 'Working laser' row; a metal-cutting comparison grouping it with plain F2 as having no metal-cutting capability) contradicts an initial assumption that it might be a dual-laser 'hybrid' machine like F1 Ultra/F2 Ultra. None of the five allowed category values (diode/co2/fiber/infrared/hybrid) precisely describes 'single UV laser' -- 355nm UV is not literally infrared output. 'infrared' was chosen here as the least-inaccurate available label because UV solid-state lasers of this type are typically frequency-tripled from a 1064nm (infrared) fundamental source, giving it the closest lineage match among the enum options, and because 'hybrid' would misleadingly imply two laser types when the evidence strongly indicates only one. This is a genuine schema/enum gap -- the catalog maintainer should consider adding a 'uv' category value; do not treat this categorization as fully confident. Driver could not be confirmed (not in any official CH340/GD32/RNDIS driver-mapping document). Announced ~November 2025; priced at $4,599 per xTool's F-Series comparison table. max_pass_through_thickness_mm is null (enclosed desktop unit, max flat-object processing height 150mm, no pass-through mechanism).
+- https://www.xtool.com/products/xtool-f2-ultra-uv-5w-uv-laser-engraver
+
+### xTool P2 (P2S) 55W Desktop CO2 Laser Cutter (xtool:p2)
+
+- Category: co2
+- Laser power options: 55W
+- Work area: 600 x 305 mm
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB, Wi-Fi, Ethernet
+- Features: Automatic pass-through (AutoPassthrough) via optional Automatic Conveyor Feeder, feeding material up to ~118in/3000mm long; Dual 16MP cameras (panoramic + close-range) with LiDAR autofocus; 3D Curve engraving on curved/uneven surfaces; Riser base option (max workpiece height ~215mm with riser; 64-71mm without); Built-in air assist + closed-loop water cooling (1.4L); Class 4 (FDA certified) enclosed laser with lid lock + emergency stop
+- Notes: P2 (original, April/June 2023) and P2S (refresh, September 2024) share an identical core spec sheet (55W CO2 tube, 600x305mm work area, 600mm/s max speed, 0.01mm precision); P2S adds a stronger 233 CFM exhaust fan (vs 145 CFM), dual-cylinder 200kPa air assist (vs single-cylinder 150kPa), and easier-maintenance parts. xTool now treats P2/P2S as one continuous listing (plain P2 units sold only as Refurbished) -- merged into one 'p2' catalog entry rather than two IDs since specs are functionally identical. The pass-through/AutoPassthrough feature is documented by xTool in terms of maximum material LENGTH (3000mm), not thickness -- xTool does not publish an explicit maximum-thickness figure for this feature, so max_pass_through_thickness_mm is null rather than invented; workpiece height (governed by the optional riser, up to ~215mm) is a related but distinct spec, noted in key_features. Max single-pass cut: 18mm black walnut / 20mm acrylic. Cannot cut metal or glass (engrave-only on coated metal, anodized aluminum/titanium, glass). Driver confirmed as RNDIS via multiple official support articles.
+- https://www.xtool.com/products/xtool-p2-55w-co2-laser-cutter
+
+### xTool P3 80W Flagship CO2 Laser Cutter (xtool:p3)
+
+- Category: co2
+- Laser power options: 80W
+- Work area: 915 x 458 mm
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB, Wi-Fi
+- Features: Automated Creation System (ACS) workflow: dual-camera (16MP SkyView panoramic + close-range + 2 side cameras) auto-positioning, LiDAR autofocus, AutoLift Z base (220mm standard clearance, 16kg max load); Integrated Automatic/Intelligent Conveyor Feeder (quick-release, camera-guided) supporting material 22% wider and 85% thicker than P2's conveyor, though no exact max-thickness figure is published; Optional 5W infrared laser module for engraving metals/plastics (dual-laser capability); Smart RA3 Rotary accessory with 360-degree LiDAR mapping and 3D preview; Class 1 certified laser safety (vs Class 4 on P2/P2S) with 8 IR flame sensors, temperature sensor, built-in 0.6L CO2 active fire-suppression cylinder; Built-in inverter water chiller; dual-cylinder air pump (200 kPa, 33% higher pressure than P2); Max single-pass cut 20mm basswood / 25mm acrylic; 1200mm/s max speed (2x P2's 600mm/s)
+- Notes: Confirmed real, current flagship product as of this July 2026 research (live on xtool.com with active promotions). Starting price $6,999 standalone (early-bird pre-order was $5,999 during the Aug 28-Sept 10, 2025 launch window). Work area is ~2.3x P2S's per xTool's own comparison materials. First xTool CO2 machine able to (with the optional IR module) directly engrave certain plastics and metals like stainless steel and aluminum. Pass-through/conveyor capability is documented by xTool only in relative terms ('22% wider, 85% thicker than P2's conveyor') without a published absolute max-thickness-in-mm figure, so max_pass_through_thickness_mm is null rather than estimated. Driver could not be confirmed -- P3 postdates xTool's current RNDIS driver-compatibility list (which only names M1, F1, P1.5, P2/P2 Series) and no support article names P3's driver explicitly; left null rather than guessed.
+- https://www.xtool.com/products/xtool-p3-the-flagship-80w-co2-laser-cutters
+
+### xTool MetalFab Laser Welder (xtool:metalfab)
+
+- Category: fiber
+- Laser power options: 800, 1200W
+- Work area: unspecified
+- Controller: unspecified
+- Software: XCS, Studio
+- Connectivity: USB
+- Features: Handheld fiber laser welder (1080±10nm CW/MW) sold in 800W Starter and 1200W Pro variants; Welds up to 4mm (800W) or 5mm (1200W) stainless/carbon steel; SGS-tested per ISO 15614-1; Handheld cutting up to 3mm (800W) or 5mm (1200W) stainless/carbon steel; burr-free cuts up to 8mm (800W) or 10-12mm (1200W) carbon steel/galvanized sheet with gas assist; Handheld metal cleaning/rust removal and dross-free cutting modes; 1200W variant includes a free-standing wire feeder (2-100mm/s, up to 15kg spool); 800W has a lighter built-in wire feeder (up to 5kg spool); 8-inch touchscreen controller with 108+ built-in welding parameters; 550g detachable welding gun with 5-second quick-release; multi-layer safety system (e-stop, interlock, dual-trigger, laser-only-on-contact); Optional companion xTool MetalFab CNC Cutter platform accessory: 610x610mm working area with side pass-through openings for near-unlimited length in one axis
+- Notes: MetalFab is a handheld welding/cutting/cleaning tool, not a bed-based engraver, so the 'work_area_mm' concept (a fixed XY engraving bed) does not directly apply to the welder unit itself -- set to null. The optional companion 'xTool MetalFab CNC Cutter' platform accessory does have a defined bed (610x610mm, with pass-through side openings), noted in key_features since it belongs to the accessory rather than the welder itself. max_pass_through_thickness_mm left null since xTool does not publish a single pass-through-thickness spec for MetalFab (thickness capability is expressed per-material/per-mode in key_features instead). Driver could not be confirmed -- not listed under CH340/GD32/RNDIS in any official driver-mapping document. Connectivity confirmed as USB only (no Wi-Fi/Ethernet/TF card found in official docs). Launched ~April 2025.
+- https://www.xtool.com/products/xtool-metalfab-laser-welder
+
+### GRBL Diode (Generic — Ortur / Atomstack / Sculpfun / Creality Falcon / Longer / TwoTrees class) (lightburn:grbl-diode-generic)
+
+- Category: diode
+- Laser power options: 5, 10, 20, 40W
+- Work area: 400 x 400 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL
+- Connectivity: USB, Wi-Fi (optional)
+- Features: Open-source GRBL firmware (1.1f or later for LightBurn compatibility); Diode laser modules (typically 450 nm blue); LightBurn device type: GRBL; Wide accessory ecosystem (rotary, risers, air assist); Machine-specific work area varies significantly by model
+- Notes: This is a controller-class profile covering dozens of GRBL-based diode laser frames sold under various brands. Laser power, work area, and connectivity details vary by specific model — consult your machine's documentation. LightBurn device type should be set to 'GRBL'. Laser power values shown are representative of common module options.
+
+### Ruida CO2 (Generic — standard DSP controller) (lightburn:ruida-co2-generic)
+
+- Category: co2
+- Laser power options: 40, 50, 60, 80, 100, 130, 150W
+- Work area: 600 x 400 mm
+- Controller: ruida
+- Software: LightBurn, RDWorks
+- Connectivity: USB, Ethernet, Wi-Fi (optional dongle)
+- Features: Ruida RDC6442G/S or RDC6445G DSP controller (most common variants); LightBurn device type: Ruida; Hardware autofocus (Z table) on many models; Passthrough door on many enclosures; Red-dot alignment laser pointer
+- Notes: Controller-class profile. The Ruida DSP controller family powers most enclosed CO2 laser cutters from Chinese OEMs. Work area, tube wattage, and frame quality vary significantly by vendor and model. This profile covers the RDC6442/6445 controller generation. Set LightBurn device type to 'Ruida'.
+
+### Thunder Laser (Ruida-based) (lightburn:thunder-laser-ruida)
+
+- Category: co2
+- Laser power options: 50, 60, 80, 100, 130W
+- Work area: 900 x 600 mm
+- Controller: ruida
+- Software: LightBurn, RDWorks
+- Connectivity: USB, Ethernet
+- Features: Ruida DSP controller; Nova / Odin / Aurora model families; Large-format models up to 1300x900 mm; Professional build quality relative to generic OEMs; Dedicated LightBurn device profile available on Thunder's site
+- Notes: Thunder Laser machines use standard Ruida controllers and connect to LightBurn the same way as any other Ruida machine. Work area shown is representative of popular mid-range models; check the specific model spec sheet.
+- https://www.thunderlaserusa.com/
+
+### Boss Laser (Ruida-based) (lightburn:boss-laser-ruida)
+
+- Category: co2
+- Laser power options: 60, 80, 100, 150W
+- Work area: 812 x 508 mm
+- Controller: ruida
+- Software: LightBurn, RDWorks
+- Connectivity: USB, Ethernet
+- Features: Ruida DSP controller; LS, HP, and HS series models; US-based customer support; Pre-configured LightBurn profiles available
+- Notes: Boss Laser machines use standard Ruida controllers. LightBurn device type: Ruida. Work area shown is for common LS-2440 class; verify for your specific model.
+- https://bosslaser.com/
+
+### OMTech (Ruida-based) (lightburn:omtech-ruida)
+
+- Category: co2
+- Laser power options: 40, 50, 60, 80, 100, 130W
+- Work area: 700 x 500 mm
+- Controller: ruida
+- Software: LightBurn, RDWorks
+- Connectivity: USB, Ethernet
+- Features: Ruida DSP controller (typically RDC6442G); Wide model range from K40-class to large-format; Popular entry-level CO2 brand; LightBurn compatible out of the box
+- Notes: OMTech sells a broad range of CO2 lasers, most using standard Ruida controllers. The 40W K40-class uses a different (Lihuiyu/M2-Nano) controller — see the K40 M2-Nano profile. Work area shown is representative of the popular Polar and mid-range models.
+- https://omtechlaser.com/
+
+### Monport (Ruida-based) (lightburn:monport-ruida)
+
+- Category: co2
+- Laser power options: 40, 60, 80, 100, 130W
+- Work area: 700 x 500 mm
+- Controller: ruida
+- Software: LightBurn, RDWorks
+- Connectivity: USB, Ethernet
+- Features: Ruida DSP controller on most models; Some models include a built-in camera; US warehouse and support
+- Notes: Controller-class profile for Monport CO2 machines. Most use Ruida controllers and are fully LightBurn compatible. Verify controller type on your specific model as some lower-end units may differ.
+- https://monportlaser.com/
+
+### Aeon Laser / MIRA (Ruida-based) (lightburn:aeon-mira-ruida)
+
+- Category: co2
+- Laser power options: 60, 80, 100, 130W
+- Work area: 900 x 600 mm
+- Controller: ruida
+- Software: LightBurn, RDWorks
+- Connectivity: USB, Ethernet
+- Features: Ruida DSP controller; MIRA 5 / MIRA 7 / MIRA 9 model families (bed size in tenths of a meter); Professional-grade build; Auto-focus and camera options
+- Notes: Aeon MIRA series machines use Ruida controllers and are fully LightBurn compatible. Work area varies by model (MIRA 5 = 500×300 mm, MIRA 7 = 700×500 mm, MIRA 9 = 900×600 mm approx). Values above are for MIRA 9 class.
+- https://www.aeonlaser.net/
+
+### K40 / M2-Nano (Lihuiyu) — LightBurn NOT supported on stock board (lightburn:k40-m2nano)
+
+- Category: co2
+- Laser power options: 40W
+- Work area: 310 x 220 mm
+- Controller: lihuiyu
+- Software: K40 Whisperer
+- Connectivity: USB
+- Features: Lihuiyu M2-Nano controller (stock); LightBurn does NOT support the M2-Nano controller; K40 Whisperer is the supported free software for the stock board; GRBL or Ruida board swap required to use LightBurn; Popular upgrade: Cohesion3D LaserBoard (Smoothieware) or Mini Gerbil (GRBL)
+- Notes: IMPORTANT: LightBurn does not support the stock M2-Nano controller. If you want to use LightBurn with a K40 you must replace the controller board with a GRBL (e.g. Mini Gerbil, Cohesion3D) or Smoothieware-based board. After a board swap, set LightBurn device type to GRBL or Smoothieware as appropriate. The stock software is K40 Whisperer.
+
+### JCZ / EzCad2 Galvo Fiber Laser (lightburn:galvo-jcz-fiber)
+
+- Category: fiber
+- Laser power options: 20, 30, 50, 60, 100W
+- Work area: 110 x 110 mm
+- Controller: galvo-jcz
+- Software: LightBurn, EzCad2
+- Connectivity: USB (BJJCZ board)
+- Features: JCZ BJJCZ controller board (LMCV4 family); LightBurn Galvo license required (separate from standard LightBurn); Field lens determines working area (70mm, 110mm, 175mm, 220mm common); MOPA variants allow pulse-width control for colour marking on metals; Typical applications: metal marking, annealing, deep engraving
+- Notes: Controller-class profile for galvo fiber laser markers using the JCZ BJJCZ board (the most common EzCad2-compatible controller). LightBurn requires its separate Galvo license to drive these machines. Work area shown is for a standard 110 mm field lens; your machine's field lens determines actual area. Wattage ranges from 20W MOPA to 100W+ IPG/nLIGHT sources.
+
+### Trocen AWC (Trocen/AWC708C class) (lightburn:trocen-awc)
+
+- Category: co2
+- Laser power options: 60, 80, 100, 130W
+- Work area: 700 x 500 mm
+- Controller: trocen
+- Software: LightBurn, AutoLaser
+- Connectivity: USB, Ethernet
+- Features: Trocen AWC controller (AWC708C Lite / Plus / AWC7824 etc.); LightBurn device type: Trocen; Front-panel display for standalone operation; Found on some OEM CO2 machines as alternative to Ruida
+- Notes: Controller-class profile for CO2 laser machines using Trocen AWC controllers. Less common than Ruida in Western markets but fully supported by LightBurn. Set LightBurn device type to 'Trocen'. Work area and power vary by the specific machine frame.
+
+### Fusion Pro 24 (epilog:pro24)
+
+- Category: hybrid
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Dual source CO2+fiber; Processes generator; autofocus
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs. Dual-source: CO2+fiber.
+- https://www.epiloglaser.com/laser-machines/fusion-pro-laser/
+
+### Fusion Pro 32 (epilog:pro32)
+
+- Category: hybrid
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Dual source CO2+fiber; Processes generator; autofocus
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs. Dual-source: CO2+fiber.
+- https://www.epiloglaser.com/laser-machines/fusion-pro-laser/
+
+### Fusion Pro 36 (epilog:pro36)
+
+- Category: hybrid
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Dual source CO2+fiber; Processes generator; autofocus
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs. Dual-source: CO2+fiber.
+- https://www.epiloglaser.com/laser-machines/fusion-pro-laser/
+
+### Fusion Pro 48 (epilog:pro48)
+
+- Category: hybrid
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Dual source CO2+fiber; Processes generator; autofocus
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs. Dual-source: CO2+fiber.
+- https://www.epiloglaser.com/laser-machines/fusion-pro-laser/
+
+### Fusion Ascent 12 (epilog:ascent12)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion Ascent 24 (epilog:ascent24)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion Ascent 36 (epilog:ascent36)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion Edge 12 (epilog:edge12)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator; Default machine in PrintAPI spec
+- Notes: Default machine id in the PrintAPI spec. work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs. The '12' refers to the model line, not a 12-inch bed.
+- https://www.epiloglaser.com/laser-machines/fusion-edge-laser/
+
+### Fusion Edge 24 (epilog:edge24)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/fusion-edge-laser/
+
+### Fusion Edge 36 (epilog:edge36)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/fusion-edge-laser/
+
+### Fusion Maker 12 (epilog:maker12)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion Maker 24 (epilog:maker24)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion Maker 36 (epilog:maker36)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Processes generator
+- Notes: work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/
+
+### G100 Galvo 4x4 (epilog:g100_4x4)
+
+- Category: fiber
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Fiber galvo; Processes generator; High-speed marking
+- Notes: Fiber galvo machine. work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs. '4x4' refers to the field size in inches but we do not guess the mm value.
+- https://www.epiloglaser.com/laser-machines/g100-galvo-laser/
+
+### G100 Galvo 6x6 (epilog:g100_6x6)
+
+- Category: fiber
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Fiber galvo; Processes generator; High-speed marking
+- Notes: Fiber galvo machine. work_area_mm and laser_power_w left null — not confirmed from PrintAPI docs.
+- https://www.epiloglaser.com/laser-machines/g100-galvo-laser/
+
+### G2 Galvo (epilog:g2)
+
+- Category: fiber
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Fiber galvo; G2 generator; engrave_process NOT available
+- Notes: Uses the G2 generator — the only machine in that category. engrave_process is explicitly not available; use vector_process or hatch_process. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion M2 32 (epilog:fusion32_m2)
+
+- Category: hybrid
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Dual source CO2+fiber; Fusion generator; engrave_resolution global
+- Notes: Original Fusion M2 series. Uses Fusion generator (not Processes). Dual-source CO2+fiber. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/fusion-laser/
+
+### Fusion M2 40 (epilog:fusion40_m2)
+
+- Category: hybrid
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Dual source CO2+fiber; Fusion generator; engrave_resolution global
+- Notes: Original Fusion M2 series. Uses Fusion generator (not Processes). Dual-source CO2+fiber. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/fusion-laser/
+
+### Fusion 32 (epilog:fusion32)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Fusion generator
+- Notes: Original Fusion series (not M2). Uses Fusion generator. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/fusion-laser/
+
+### Fusion 32 Fibermark (epilog:fusion32_fibermark)
+
+- Category: fiber
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Fiber laser; Fusion generator
+- Notes: Fiber-only variant of the Fusion 32. Uses Fusion generator. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/
+
+### Fusion 40 (epilog:fusion40)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 only; Fusion generator
+- Notes: Original Fusion series (not M2). Uses Fusion generator. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/fusion-laser/
+
+### FiberMark 24 (epilog:fibermark24)
+
+- Category: fiber
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Fiber laser; Legacy generator; No autofocus
+- Notes: Legacy generator. Autofocus is not available on FiberMark machines. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/
+
+### FiberMark 24 S2 (epilog:fibermark24_s2)
+
+- Category: fiber
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: Fiber laser; Legacy generator; No autofocus
+- Notes: Legacy generator. Autofocus is not available on FiberMark machines. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/
+
+### Zing 16 (epilog:zing16)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 entry level; Legacy generator; No autofocus
+- Notes: Legacy generator. Autofocus not available on Zing machines. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/
+
+### Zing 24 (epilog:zing24)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2 entry level; Legacy generator; No autofocus
+- Notes: Legacy generator. Autofocus not available on Zing machines. work_area_mm and laser_power_w left null.
+- https://www.epiloglaser.com/laser-machines/
+
+### Helix 24 (epilog:helix24)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2; Legacy generator
+- Notes: Legacy generator. work_area_mm and laser_power_w left null — not confirmed.
+- https://www.epiloglaser.com/laser-machines/
+
+### Mini 18 (epilog:mini18)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2; Legacy generator; Compact
+- Notes: Legacy generator. work_area_mm and laser_power_w left null — not confirmed.
+- https://www.epiloglaser.com/laser-machines/
+
+### Mini 24 (epilog:mini24)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2; Legacy generator
+- Notes: Legacy generator. work_area_mm and laser_power_w left null — not confirmed.
+- https://www.epiloglaser.com/laser-machines/
+
+### Ext 36 (epilog:ext36)
+
+- Category: co2
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: proprietary
+- Software: Epilog Software Suite, PrintAPI
+- Connectivity: Ethernet, USB
+- Features: CO2; Legacy generator; Large format
+- Notes: Legacy generator. work_area_mm and laser_power_w left null — not confirmed.
+- https://www.epiloglaser.com/laser-machines/
+
+### Glowforge Aura (knowledge:glowforge-aura)
+
+- Category: diode
+- Laser power options: 6W
+- Work area: 279 x 190 mm
+- Controller: cloud
+- Software: Glowforge App
+- Connectivity: WiFi
+- Features: Diode laser; Desktop form factor; Cloud-only operation; Proofgrade material presets
+- Notes: Diode-based desktop model. All job data flows through Glowforge cloud — no local path exists. Power figure is nominal optical watt rating from Glowforge marketing.
+- https://glowforge.com/aura
+
+### Glowforge Basic (knowledge:glowforge-basic)
+
+- Category: co2
+- Laser power options: 40W
+- Work area: 495 x 279 mm
+- Controller: cloud
+- Software: Glowforge App
+- Connectivity: WiFi
+- Features: 40W CO2; Lid camera for material placement; Cloud-only operation; Proofgrade QR auto-settings
+- Notes: 40W CO2 desktop laser. Pass-through slot is not present on the Basic. All job orchestration is cloud-mediated.
+- https://glowforge.com
+
+### Glowforge Plus (knowledge:glowforge-plus)
+
+- Category: co2
+- Laser power options: 40W
+- Work area: 495 x 279 mm
+- Controller: cloud
+- Software: Glowforge App
+- Connectivity: WiFi
+- Features: 40W CO2; Lid camera; Cloud-only operation; Faster cooling than Basic
+- Notes: Intermediate tier. Same optical path as Basic; improved cooling. Cloud-mediated like all Glowforge models.
+- https://glowforge.com
+
+### Glowforge Pro (knowledge:glowforge-pro)
+
+- Category: co2
+- Laser power options: 45W
+- Work area: 495 x 279 mm
+- Controller: cloud
+- Software: Glowforge App
+- Connectivity: WiFi
+- Features: 45W CO2; Pass-through slot for longer material; Lid camera; Cloud-only operation
+- Notes: Top-tier model. Pass-through slot allows material longer than the bed. All automation is cloud-mediated; no local API.
+- https://glowforge.com
+
+### Glowforge Spark (knowledge:glowforge-spark)
+
+- Category: diode
+- Laser power options: unspecified
+- Work area: unspecified
+- Controller: cloud
+- Software: Glowforge App
+- Connectivity: WiFi
+- Features: Entry-level diode; Cloud-only operation
+- Notes: Entry-level model released 2024. Exact optical power and bed dimensions not confirmed from public specs at time of writing — check glowforge.com for current specs.
+- https://glowforge.com
+
+### Trotec Speedy 100 (knowledge:trotec-speedy-100)
+
+- Category: co2
+- Laser power options: 12, 25, 30W
+- Work area: 610 x 305 mm
+- Controller: proprietary
+- Software: Ruby, JobControl
+- Connectivity: Ethernet, USB
+- Features: CO2 laser; Flexx option adds fiber source; Ruby REST API (v2.9+)
+- Notes: Available wattages vary by configuration; figures are representative from published spec sheets. Ruby 2.9+ exposes a REST API for job submission. Not LightBurn-compatible.
+- https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-100
+
+### Trotec Speedy 300 (knowledge:trotec-speedy-300)
+
+- Category: co2
+- Laser power options: 30, 60, 80W
+- Work area: 726 x 432 mm
+- Controller: proprietary
+- Software: Ruby, JobControl
+- Connectivity: Ethernet, USB
+- Features: CO2 laser; Flexx option adds fiber source; Ruby REST API (v2.9+); High throughput
+- Notes: Mid-range engraver/cutter. Wattages vary by configuration. Not LightBurn-compatible.
+- https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-300
+
+### Trotec Speedy 360 (knowledge:trotec-speedy-360)
+
+- Category: co2
+- Laser power options: 40, 60, 80W
+- Work area: 889 x 508 mm
+- Controller: proprietary
+- Software: Ruby, JobControl
+- Connectivity: Ethernet, USB
+- Features: CO2 laser; Flexx option; Large bed; Ruby REST API (v2.9+)
+- Notes: Wattages and work area from published specs; verify current configuration options at troteclaser.com. Not LightBurn-compatible.
+- https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-360
+
+### Trotec Speedy 400 (knowledge:trotec-speedy-400)
+
+- Category: co2
+- Laser power options: 40, 60, 80, 100W
+- Work area: 1016 x 610 mm
+- Controller: proprietary
+- Software: Ruby, JobControl
+- Connectivity: Ethernet, USB
+- Features: CO2 laser; Large format; Flexx option; Ruby REST API (v2.9+)
+- Notes: Largest Speedy; work area and wattages from published specs. Not LightBurn-compatible.
+- https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-400
+
+### Trotec SP500 (knowledge:trotec-sp500)
+
+- Category: co2
+- Laser power options: 80, 100, 120W
+- Work area: unspecified
+- Controller: proprietary
+- Software: Ruby, JobControl
+- Connectivity: Ethernet
+- Features: Large format CO2; Industrial; Ruby REST API (v2.9+)
+- Notes: Large-format industrial model. Exact work area not confirmed from public sources — check troteclaser.com. Wattages are representative. Not LightBurn-compatible.
+- https://www.troteclaser.com
+
+### Trotec Rayjet (knowledge:trotec-rayjet)
+
+- Category: co2
+- Laser power options: 30, 50W
+- Work area: unspecified
+- Controller: proprietary
+- Software: Ruby, JobControl
+- Connectivity: Ethernet, USB
+- Features: Entry-level CO2; Ruby software
+- Notes: Entry-level Trotec CO2 line. Exact work area not confirmed — check troteclaser.com. Not LightBurn-compatible.
+- https://www.troteclaser.com
+
+### Universal Laser Systems VLS Series (knowledge:uls-vls)
+
+- Category: co2
+- Laser power options: 10, 30, 40, 60W
+- Work area: unspecified
+- Controller: proprietary
+- Software: UCP
+- Connectivity: USB, Ethernet
+- Features: Interchangeable laser cartridges; CO2 9.3µm and 10.6µm options; Print-driver workflow
+- Notes: VLS desktop series. Work area varies by model (VLS2 through VLS6.60). Wattages depend on cartridge. Jobs arrive as print output; no SDK. Not LightBurn-compatible.
+- https://www.ulsinc.com/products/laser-systems/vls-series
+
+### Universal Laser Systems PLS Series (knowledge:uls-pls)
+
+- Category: co2
+- Laser power options: 30, 45, 60, 75W
+- Work area: unspecified
+- Controller: proprietary
+- Software: UCP
+- Connectivity: USB, Ethernet
+- Features: Higher throughput than VLS; Interchangeable cartridges; Print-driver workflow
+- Notes: PLS professional desktop series. Exact work areas vary by model. Wattages are representative. No SDK. Not LightBurn-compatible.
+- https://www.ulsinc.com/products/laser-systems/pls-series
+
+### Universal Laser Systems ILS Series (knowledge:uls-ils)
+
+- Category: co2
+- Laser power options: 50, 75, 150W
+- Work area: unspecified
+- Controller: proprietary
+- Software: UCP
+- Connectivity: Ethernet
+- Features: Large format; Multi-laser configuration; Industrial throughput
+- Notes: Large-format industrial series. Work area and wattage vary significantly by configuration. No SDK. Not LightBurn-compatible.
+- https://www.ulsinc.com/products/laser-systems/ils-series
+
+### Kern HSE Series (knowledge:kern-hse)
+
+- Category: co2
+- Laser power options: 100, 150, 200W
+- Work area: unspecified
+- Controller: proprietary
+- Software: KCAM
+- Connectivity: Ethernet
+- Features: Industrial CO2; Large format; KCAM software; DXF/PDF/NC input
+- Notes: Kern's flagship industrial CO2 line. Exact work areas vary by table size ordered. Wattages are representative of available options. No public SDK; custom integrations are made-to-order.
+- https://www.kernlaser.com/laser-systems/hse/
+
+### Kern OptiFlex (knowledge:kern-optiflex)
+
+- Category: co2
+- Laser power options: 50, 75, 100W
+- Work area: unspecified
+- Controller: proprietary
+- Software: KCAM
+- Connectivity: Ethernet
+- Features: Versatile CO2; KCAM software; DXF/PDF/G-code input
+- Notes: Mid-range Kern CO2. Work area and wattages are representative — verify at kernlaser.com. No public SDK.
+- https://www.kernlaser.com/laser-systems/optiflex/
+
+### Kern FiberCUT (knowledge:kern-fibercut)
+
+- Category: fiber
+- Laser power options: 500, 1000, 2000W
+- Work area: unspecified
+- Controller: proprietary
+- Software: KCAM
+- Connectivity: Ethernet
+- Features: Fiber metal cutting; Large format; KCAM software
+- Notes: Kern's fiber metal-cutting series. Wattages and work area vary significantly by configuration. No public SDK.
+- https://www.kernlaser.com/laser-systems/fibercut/
+
+### Ortur Laser Master 3 (knowledge:ortur-lm3)
+
+- Category: diode
+- Laser power options: 5, 10, 20W
+- Work area: 400 x 400 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL
+- Connectivity: USB, WiFi
+- Features: GRBL controller; LightBurn compatible; Diode laser; Open frame
+- Notes: Use the LightBurn pack — lightburn_* tools generate real project files for this machine. Module wattage depends on purchased laser head.
+- https://www.ortur.net/products/laser-engraver/laser-master-3/
+
+### Atomstack X7 Pro (knowledge:atomstack-x7)
+
+- Category: diode
+- Laser power options: 10W
+- Work area: 410 x 400 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL, AtomStack App
+- Connectivity: USB, WiFi
+- Features: GRBL controller; LightBurn compatible; Fixed-focus diode
+- Notes: Use the LightBurn pack. GRBL-based; LightBurn drives it natively.
+- https://www.atomstack.net
+
+### Sculpfun S30 (knowledge:sculpfun-s30)
+
+- Category: diode
+- Laser power options: 10, 20W
+- Work area: 410 x 420 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL
+- Connectivity: USB, WiFi
+- Features: GRBL controller; LightBurn compatible; Air assist
+- Notes: Use the LightBurn pack. GRBL-based.
+- https://sculpfun.com
+
+### Creality Falcon2 (knowledge:creality-falcon2)
+
+- Category: diode
+- Laser power options: 22, 40W
+- Work area: 400 x 415 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL, Creality Print
+- Connectivity: USB, WiFi
+- Features: GRBL or GRBL-M3 controller; LightBurn compatible; Air assist
+- Notes: Use the LightBurn pack. Controller variant (GRBL vs GRBL-M3) affects LightBurn device profile selection.
+- https://www.creality.com/products/falcon2-laser-engraver
+
+### Longer Ray5 (knowledge:longer-ray5)
+
+- Category: diode
+- Laser power options: 5, 10W
+- Work area: 400 x 400 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL
+- Connectivity: USB
+- Features: GRBL controller; LightBurn compatible
+- Notes: Use the LightBurn pack. Standard GRBL machine.
+- https://www.longer3d.com
+
+### TwoTrees TS2 (knowledge:twotrees-ts2)
+
+- Category: diode
+- Laser power options: 10, 20W
+- Work area: 450 x 450 mm
+- Controller: grbl
+- Software: LightBurn, LaserGRBL
+- Connectivity: USB
+- Features: GRBL controller; LightBurn compatible; 115200 baud
+- Notes: Use the LightBurn pack. Connect at 115200 baud in LightBurn device setup.
+- https://www.twotrees3d.com
+
+### WeCreat Vision (knowledge:wecreat-vision)
+
+- Category: diode
+- Laser power options: 22W
+- Work area: unspecified
+- Controller: grbl
+- Software: MakeIt, LightBurn
+- Connectivity: USB
+- Features: Proprietary GRBL variant; LightBurn USB-only (not network); Camera system
+- Notes: Proprietary GRBL variant. LightBurn support requires: MakeIt app 2.0.0+, machine firmware ≥2.0.19.005, LightBurn ≥1.6.00, and USB connection only (network mode is not supported in LightBurn). Use the LightBurn pack once these requirements are met.
+- https://wecreat.com
+
+### Snapmaker Artisan / 2.0 (laser module) (knowledge:snapmaker-artisan)
+
+- Category: diode
+- Laser power options: 1.6, 10, 20, 40W
+- Work area: unspecified
+- Controller: proprietary
+- Software: Luban, LightBurn
+- Connectivity: USB, WiFi, Ethernet
+- Features: Multi-tool platform; Unofficial HTTP API; Luban open-source software; LightBurn compatible for laser module
+- Notes: Snapmaker is a 3-in-1 platform (3D print / CNC / laser). Luban is open-source. An unofficial HTTP API is community-documented: POST /api/v1/connect, POST /api/v1/upload (multipart), GET /api/v1/status, POST /api/v1/execute_code. Treat this as unofficial and firmware-dependent. LightBurn drives the laser module. Module wattage varies by model.
+- https://www.snapmaker.com
+
+### K40 / M2-Nano (knowledge:k40-m2-nano)
+
+- Category: co2
+- Laser power options: 40W
+- Work area: 300 x 200 mm
+- Controller: lihuiyu
+- Software: K40 Whisperer, meerk40t
+- Connectivity: USB
+- Features: Lhymicro-GL protocol (not G-code); LightBurn does NOT support stock M2-Nano; Open-source driver options
+- Notes: The K40 is a generic category of cheap 40W CO2 machines using the Lihuiyu (M2-Nano) board running the Lhymicro-GL protocol — not G-code. LightBurn does NOT support the stock M2-Nano board. To use LightBurn you must swap the controller for a GRBL or Ruida board. Open-source alternatives: K40 Whisperer (https://www.scorchworks.com/K40whisperer/) and meerk40t (https://github.com/meerk40t/meerk40t).
+
+
+## Material settings
+
+Every row is a starting point with an explicit confidence level. Verify on scrap before committing to a real workpiece.
+
+| Vendor | Machine | Material | Thickness | Op | Power | Speed | Passes | DPI | Confidence |
+|---|---|---|---|---|---|---|---|---|---|
+| xtool | D1 Pro 20W | Basswood Plywood | 3 | cut | 100 | 8 | 1 | - | high |
+| xtool | D1 Pro 20W | Basswood Plywood | 3 | engrave | 80 | 60 | 1 | - | high |
+| xtool | D1 Pro 10W | Basswood Plywood | 3 | cut | 100 | 3 | 4 | - | medium |
+| xtool | D1 Pro 20W | Basswood Plywood | 5 | cut | 100 | 5 | 2 | - | medium |
+| xtool | D1 Pro 20W | Basswood Plywood | 5 | engrave | 60 | 100 | 1 | 254 | low |
+| xtool | S1 20W | Basswood Plywood | 3 | cut | 100 | 6 | 2 | - | medium |
+| xtool | S1 40W | Basswood Plywood | 5 | cut | 100 | 10 | 1 | - | medium |
+| xtool | S1 40W | Basswood Plywood | 5 | engrave | 50 | 150 | 1 | 254 | low |
+| xtool | P2 55W | Basswood Plywood | 3 | cut | 40 | 20 | 1 | - | medium |
+| xtool | P2 55W | Basswood Plywood | 6 | cut | 60 | 12 | 1 | - | medium |
+| xtool | P2 55W | Basswood Plywood | 6 | engrave | 20 | 300 | 1 | 254 | medium |
+| xtool | D1 Pro 20W | Pine Plywood | 3 | cut | 100 | 4 | 2 | - | medium |
+| xtool | P2 55W | Cherry Plywood | 3 | cut | 45 | 18 | 1 | - | low |
+| xtool | D1 Pro 20W | Walnut Plywood | 3 | engrave | 70 | 80 | 1 | 254 | low |
+| xtool | D1 Pro 20W | Acrylic (Cast, Black, Opaque) | 3 | cut | 100 | 5 | 1 | - | high |
+| xtool | D1 Pro 20W | Acrylic (Extruded, Black, Opaque) | 3 | cut | 100 | 5 | 3 | - | high |
+| xtool | D1 Pro 20W | Acrylic (Cast, Black, Opaque) | 3 | engrave | 40 | 50 | 1 | 254 | high |
+| xtool | S1 40W | Acrylic (Extruded, Clear/Transparent) | 3 | cut | 60 | 15 | 1 | - | low |
+| xtool | P2 55W | Acrylic (Extruded, Clear/Transparent) | 3 | cut | 30 | 20 | 1 | - | medium |
+| xtool | P2 55W | Acrylic (Extruded, Clear/Transparent) | 3 | engrave | 15 | 150 | 1 | 254 | low |
+| xtool | D1 Pro 40W | Acrylic (Cast, Black) | 3 | score | 25 | 50 | 1 | - | high |
+| xtool | D1 Pro 20W | Cardboard (Corrugated) | 4 | cut | 100 | 25 | 1 | - | medium |
+| xtool | D1 Pro 20W | Cardboard (Corrugated) | 4 | engrave | 22 | 260 | 1 | 254 | medium |
+| xtool | S1 20W | Cardboard (Corrugated) | 3 | cut | 90 | 15 | 1 | - | low |
+| xtool | D1 Pro 20W | Genuine Leather (Veg-Tan, ~3mm) | 3 | cut | 100 | 4 | 3 | - | medium |
+| xtool | D1 Pro 20W | Genuine Leather (Veg-Tan, ~3mm) | 3 | engrave | 40 | 150 | 1 | 254 | low |
+| xtool | S1 40W | Genuine Leather | 2 | engrave | 30 | 200 | 1 | 254 | medium |
+| xtool | S1 20W | Genuine Leather | 2 | cut | 100 | 6 | 2 | - | low |
+| xtool | P2 55W | Genuine Leather | 3 | cut | 25 | 15 | 1 | - | medium |
+| xtool | D1 Pro 20W | Kraft Paper | 0.23 | cut | 12 | 3 | 1 | - | high |
+| xtool | D1 Pro 20W | Kraft Paper | 0.23 | engrave | 1 | 330 | 1 | 254 | high |
+| xtool | D1 Pro 40W | Kraft Paper | 0.23 | cut | 60 | 60 | 1 | - | high |
+| xtool | D1 Pro 40W | Kraft Paper | 0.23 | engrave | 8 | 80 | 1 | 254 | high |
+| xtool | S1 40W | Kraft Paper | 0.3 | cut | 40 | 40 | 1 | - | low |
+| xtool | P2 55W | Kraft Paper | 0.3 | cut | 10 | 100 | 1 | - | low |
+| xtool | D1 Pro 20W | Slate (Coaster) | 7 | engrave | 90 | 36 | 1 | 400 | low |
+| xtool | D1 Pro 40W | Rock/Slate Coaster | 7 | score | 10 | 25 | 1 | - | high |
+| xtool | D1 Pro 40W | Rock/Slate Coaster | 7 | engrave | 15 | 120 | 1 | 254 | high |
+| xtool | M1 Ultra | Slate (Blank Rectangular Coaster) | - | engrave | 35 | 130 | 1 | - | medium |
+| xtool | F1 (base) | Stainless Steel 304 (Mark) | - | engrave | 90 | 1000 | 1 | - | low |
+| xtool | F1 (base) | Anodized Aluminum (Mark) | - | engrave | 50 | 1750 | 1 | - | low |
+| xtool | F1 Ultra | Stainless Steel 304 (Surface Mark) | - | engrave | 70 | 1000 | 1 | - | low |
+| xtool | F1 Ultra | Anodized Aluminum (Anodize Removal Mark) | - | engrave | 50 | 1500 | 1 | - | low |
+| xtool | F1 (base) | Basswood (Bitmap Engrave, photo/grayscale) | 3 | engrave | 85 | - | 1 | 550 | high |
+| xtool | F1 (base) | Acrylic (Black, 3mm) | 3 | cut | 100 | 2 | 1 | - | high |
+| xtool | F1 (base) | Acrylic (Black, 3mm, Score) | 3 | score | 80 | 60 | 1 | - | high |
+| xtool | F1 (base) | Acrylic (Black, 3mm, Vector Engrave) | 3 | engrave | 90 | 200 | 1 | - | high |
+| xtool | M1 5W | Basswood Plywood | 3 | cut | 100 | 3 | 1 | - | high |
+| xtool | M1 10W | Basswood Plywood | 3 | cut | 100 | 4 | 1 | - | high |
+| xtool | M1 10W | Basswood Plywood | 3 | engrave | 70 | 175 | 1 | 254 | high |
+| xtool | M1 10W | PU Heat Transfer Vinyl (HTV) | 0.2 | cut | 0 | 80 | 1 | - | high |
+| xtool | M1 10W | Self-Adhesive Vinyl | 0.3 | cut | 0 | 80 | 1 | - | high |
+| xtool | M1 5W | Stainless Steel Necklace/Tag (thin, ~1mm) | 1 | engrave | 100 | 15 | 1 | 254 | high |
+| xtool | P2 55W | Wood (max capability reference, solid) | 18 | cut | 100 | 3 | 2 | - | medium |
+| xtool | P2 55W | Plywood (fire-risk threshold reference) | 12 | cut | 100 | 4 | 2 | - | high |
+| xtool | D1 Pro 20W | MDF | 3 | cut | 100 | 6 | 2 | - | medium |
+| xtool | D1 Pro 20W | Cork Sheet | 3 | engrave | 15 | 50 | 1 | 254 | high |
+| xtool | D1 Pro 40W | Cork Desk Pad | 2 | engrave | 8 | 160 | 1 | 203 | high |
+| xtool | S1 20W | MDF | 3 | cut | 100 | 8 | 2 | - | high |
+| xtool | P2 55W | MDF | 3 | cut | 55 | 40 | 1 | - | medium |
+| xtool | P2 55W | MDF | 3 | engrave | 20 | 300 | 1 | 300 | low |
+| xtool | P2 55W | MDF | 6 | cut | 100 | 12 | 2 | - | low |
+| xtool | P2 55W | MDF | 6 | engrave | 25 | 250 | 1 | 300 | low |
+| xtool | S1 40W | MDF | 3 | cut | 90 | 15 | 1 | - | low |
+| xtool | S1 40W | MDF | 6 | cut | 100 | 7 | 2 | - | low |
+| xtool | S1 40W | MDF | 6 | engrave | 30 | 200 | 1 | 300 | low |
+| xtool | P2 55W | Rock/Slate Coaster | - | engrave | 12 | 420 | 1 | 300 | low |
+| xtool | S1 40W | Rock/Slate Coaster | - | engrave | 60 | 200 | 1 | 300 | low |
+| xtool | S1 20W | Rock/Slate Coaster | - | engrave | 80 | 150 | 1 | 300 | low |
+| xtool | P2 55W | Acrylic (cast) | 3 | cut | 60 | 20 | 1 | - | medium |
+| xtool | P2 55W | Acrylic (cast) | 3 | engrave | 15 | 300 | 1 | 300 | low |
+| xtool | S1 20W | Acrylic (cast) | 3 | cut | 100 | 5 | 1 | - | medium |
+| xtool | S1 20W | Acrylic (cast) | 3 | engrave | 40 | 200 | 1 | 300 | low |
+| xtool | S1 40W | Acrylic (cast) | 3 | cut | 90 | 10 | 1 | - | medium |
+| xtool | S1 40W | Acrylic (cast) | 3 | engrave | 35 | 300 | 1 | 300 | low |
+| xtool | P2 55W | Basswood Plywood | 8 | cut | 100 | 6 | 2 | - | medium |
+| xtool | S1 40W | Basswood Plywood | 3 | cut | 60 | 20 | 1 | - | low |
+| xtool | S1 40W | Basswood Plywood | 6 | cut | 90 | 12 | 1 | - | medium |
+| xtool | S1 40W | Basswood Plywood | 6 | engrave | 25 | 350 | 1 | 300 | medium |
+| xtool | S1 40W | Basswood Plywood | 8 | cut | 100 | 8 | 2 | - | medium |
+| xtool | S1 40W | Basswood Plywood | 12 | score | 100 | 5 | 1 | - | medium |
+| xtool | P2 55W | Cardboard | - | cut | 12 | 250 | 1 | - | low |
+| xtool | S1 40W | Cardboard | - | cut | 45 | 100 | 1 | - | low |
+| xtool | P2 55W | Leather, genuine | - | cut | 45 | 45 | 1 | - | low |
+| xtool | P2 55W | Leather, genuine | - | engrave | 15 | 500 | 1 | 300 | low |
+| xtool | S1 40W | Leather, genuine | 3 | cut | 90 | 33.3 | 2 | - | low |
+| xtool | S1 40W | Leather, genuine | - | engrave | 40 | 50 | 1 | 254 | low |
+| xtool | S1 20W | Leather, genuine | - | cut | 85 | 33.3 | 2 | - | low |
+| xtool | P2 55W | Anodized Aluminum | - | engrave | 25 | 250 | 1 | - | medium |
+| xtool | S1 40W | Anodized Aluminum | - | engrave | 60 | 350 | 1 | - | low |
+| xtool | S1 20W | Anodized Aluminum | - | engrave | 65 | 66.7 | 1 | - | low |
+| xtool | P2 55W | Kraft Paper / Cardstock | - | cut | 80 | 70 | 1 | - | medium |
+| xtool | S1 40W | Kraft Paper / Cardstock | - | cut | 25 | 100 | 1 | - | low |
+| xtool | S1 40W | Kraft Paper / Cardstock | - | engrave | 15 | 400 | 1 | 300 | low |
+| xtool | P2 55W | Cork | - | cut | 35 | 50 | 1 | - | low |
+| xtool | P2 55W | Cork | - | engrave | 12 | 450 | 1 | - | low |
+| xtool | S1 40W | Cork | 3 | cut | 55 | 25 | 1 | - | low |
+| xtool | S1 40W | Cork | - | engrave | 15 | 5.8 | 1 | - | low |
+| xtool | S1 20W | Cork | 3 | cut | 70 | 15 | 1 | - | low |
+| xtool | S1 20W | Cork | - | engrave | 25 | 4 | 1 | - | low |
+| xtool | P2 55W | Basswood Plywood | 12 | cut | 100 | 5 | 2 | - | medium |
+| xtool | P2 55W | Genuine Leather (Veg-Tan) | 3 | cut | 40 | 22 | 1 | - | low |
+| xtool | P2 55W | Corrugated Cardboard | - | cut | 32 | 48 | 1 | - | low |
+| lightburn | GRBL Diode 10W | Plywood / Basswood 3mm | 3 | cut | 100 | 8 | 2 | - | community |
+| lightburn | GRBL Diode 10W | Plywood / Basswood 3mm | 3 | engrave | 70 | 50 | 1 | 254 | community |
+| lightburn | GRBL Diode 10W | Plywood / Basswood 6mm | 6 | cut | 100 | 4 | 4 | - | community |
+| lightburn | GRBL Diode 10W | MDF 3mm | 3 | cut | 100 | 6 | 3 | - | community |
+| lightburn | GRBL Diode 10W | MDF 3mm | 3 | engrave | 60 | 60 | 1 | 254 | community |
+| lightburn | GRBL Diode 10W | Cardboard 3mm | 3 | cut | 70 | 25 | 1 | - | community |
+| lightburn | GRBL Diode 10W | Leather (vegetable-tanned) 2mm | 2 | cut | 90 | 12 | 2 | - | community |
+| lightburn | GRBL Diode 10W | Leather (vegetable-tanned) 2mm | 2 | engrave | 50 | 60 | 1 | 254 | community |
+| lightburn | GRBL Diode 10W | Anodized Aluminum | - | engrave | 100 | 40 | 1 | 254 | community |
+| lightburn | GRBL Diode 20W | Plywood / Basswood 3mm | 3 | cut | 100 | 20 | 1 | - | community |
+| lightburn | GRBL Diode 20W | Cast Acrylic 3mm | 3 | cut | 100 | 6 | 3 | - | community |
+| lightburn | Ruida CO2 60W | Plywood / Basswood 3mm | 3 | cut | 65 | 30 | 1 | - | medium |
+| lightburn | Ruida CO2 60W | Plywood / Basswood 3mm | 3 | engrave | 30 | 200 | 1 | 254 | medium |
+| lightburn | Ruida CO2 60W | Plywood / Basswood 6mm | 6 | cut | 80 | 15 | 2 | - | community |
+| lightburn | Ruida CO2 60W | MDF 3mm | 3 | cut | 70 | 25 | 1 | - | medium |
+| lightburn | Ruida CO2 60W | MDF 6mm | 6 | cut | 85 | 12 | 2 | - | community |
+| lightburn | Ruida CO2 60W | Cast Acrylic 3mm | 3 | cut | 60 | 20 | 1 | - | medium |
+| lightburn | Ruida CO2 60W | Cast Acrylic 3mm | 3 | engrave | 20 | 300 | 1 | 254 | community |
+| lightburn | Ruida CO2 60W | Leather (vegetable-tanned) 3mm | 3 | cut | 55 | 20 | 1 | - | community |
+| lightburn | Ruida CO2 60W | Leather (vegetable-tanned) 3mm | 3 | engrave | 25 | 250 | 1 | 254 | community |
+| lightburn | Ruida CO2 60W | Cardboard 4mm | 4 | cut | 40 | 60 | 1 | - | community |
+| lightburn | Ruida CO2 60W | Slate | - | engrave | 80 | 150 | 1 | 254 | community |
+| lightburn | Ruida CO2 60W | Glass (soda-lime, surface engrave) | - | engrave | 30 | 200 | 1 | 338 | community |
+| lightburn | Ruida CO2 60W | Anodized Aluminum | - | engrave | 75 | 300 | 1 | 254 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Birch Plywood 3mm | 3 | cut | 80 | - | 1 | - | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Birch Plywood 6mm | 6 | cut | 95 | - | 2 | - | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Cast Acrylic 3mm | 3 | cut | 70 | - | 1 | - | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Cast Acrylic 6mm | 6 | cut | 90 | - | 1 | - | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Birch Plywood 3mm | 3 | engrave | 60 | - | 1 | 300 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Cast Acrylic 3mm | 3 | engrave | 50 | - | 1 | 300 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Leather (vegetable-tanned) | 3 | engrave | 45 | - | 1 | 300 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Leather (vegetable-tanned) | 3 | cut | 75 | - | 1 | - | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Glass (borosilicate or soda-lime) | - | engrave | 30 | - | 1 | 300 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Slate | - | engrave | 70 | - | 1 | 300 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Rubber Stamp (laser-grade rubber) | 3 | engrave | 80 | - | 1 | 600 | community |
+| epilog | Fusion Pro / Edge (CO2 class) | Delrin / Acetal | 3 | cut | 85 | - | 1 | - | community |
+| epilog | G100 Galvo / Fibermark (fiber class) | Anodized Aluminum | - | engrave | 80 | - | 1 | - | community |
+| epilog | G100 Galvo / Fibermark (fiber class) | Stainless Steel (anneal/mark) | - | engrave | 60 | - | 1 | - | community |
+| epilog | G100 Galvo / Fibermark (fiber class) | Coated Brass (lacquered/painted) | - | engrave | 70 | - | 1 | - | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Plywood 3mm | 3 | cut | 100 | 8 | 2 | - | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Plywood 3mm | 3 | engrave | 60 | 4000 | 1 | 254 | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Basswood 3mm | 3 | cut | 100 | 12 | 2 | - | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Leather vegetable-tanned 3mm | 3 | cut | 100 | 6 | 1 | - | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Leather vegetable-tanned 3mm | 3 | engrave | 40 | 150 | 1 | 254 | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Acrylic cast 3mm | 3 | cut | 100 | 5 | 3 | - | community |
+| knowledge | Generic 5-10W diode (Ortur/Atomstack/Sculpfun) | Cardboard corrugated | 4 | cut | 80 | 30 | 1 | - | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | Plywood 3mm | 3 | cut | 50 | 20 | 1 | - | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | Plywood 6mm | 6 | cut | 80 | 8 | 2 | - | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | Acrylic cast 3mm | 3 | cut | 60 | 15 | 1 | - | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | Acrylic cast 3mm | 3 | engrave | 25 | 200 | 1 | 300 | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | MDF 3mm | 3 | cut | 55 | 15 | 1 | - | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | Leather vegetable-tanned 2mm | 2 | cut | 30 | 25 | 1 | - | community |
+| knowledge | Generic 40W CO2 (Glowforge Basic/Plus, K40) | Paper cardstock 0.3mm | 0.3 | cut | 15 | 60 | 1 | - | community |
+| knowledge | Generic 20-40W diode (Creality Falcon2 40W, Ortur 20W) | Plywood 5mm | 5 | cut | 100 | 5 | 3 | - | community |
+
+## Guides
+
+### xTool Creative Space (XCS) vs xTool Studio
+
+*xtool · general* · https://support.xtool.com/learning-center
+
+Overview of xTool's two control applications (XCS and xTool Studio) and the shared eight-step design-to-cut workflow.
+
+# xTool Creative Space (XCS) vs xTool Studio
+
+## 1. XCS vs. xTool Studio
+
+xTool has two distinct desktop/mobile applications. They are **separate installable applications, not a rebrand of one another** — xTool Studio is the successor product, and XCS has been frozen at its final version.
+
+### xTool Creative Space (XCS)
+
+- **What it is**: xTool's original laser/craft-cutting control software, used to import designs, set cut/engrave/score parameters, frame jobs, and send them to the machine.
+- **Status**: Frozen at its final version, **XCS Desktop V2.7 (specifically V2.7.22, released around mid-to-late June 2025)**. No further feature development is planned for XCS — new features and machine support are going into xTool Studio instead.
+- **Which machines use it**: All legacy and current-generation xTool machines were originally designed around XCS, including D1 Pro, S1, P2, M1/M1 Ultra, and F1/F1 Ultra. Older machines may continue to rely on XCS indefinitely since Studio compatibility rolled out gradually by machine.
+- **Native file format**: `.xcs` — xTool's proprietary project file format, storing design layers, processing-type assignments (cut/score/engrave), and per-layer parameters.
+- **Platforms**: Windows and macOS desktop; iOS and Android mobile companion apps also exist for basic job sending/monitoring.
+- **Import formats**: Common vector formats (SVG, DXF), common raster/bitmap formats (JPG, PNG, BMP), and PDF.
+- **Export formats**: `.xcs` project files; processed jobs are sent directly to the machine rather than exported to a universal machine format (no G-code export in the consumer UI).
+
+### xTool Studio
+
+- **What it is**: xTool's next-generation design and machine-control software, intended to eventually replace XCS across the product line. Positioned as a more modern, actively developed application with expanded design tools and a cleaner processing-parameter UI.
+- **Status**: Launched as **Studio Desktop V1.0 on September 4, 2025**; as of this writing it has progressed well past **V1.7.30**, which introduced a new native project format.
+- **Which machines use it**: Newer/actively-supported machines are prioritized for Studio support first; official guidance is to check the specific machine's support page to confirm Studio compatibility, since rollout has been staged rather than simultaneous across the whole product line. D1 Pro, S1, P2, M1/M1 Ultra, and F1/F1 Ultra are all Studio-compatible as of current versions.
+- **Native file formats**:
+  - `.xcs` — Studio can still open/save the legacy XCS format for cross-compatibility with older projects and with users still on XCS.
+  - `.xs` — a **new native format introduced in Studio V1.7.30**. Important: **`.xs` files are NOT backward-compatible** with XCS or with Studio versions prior to 1.7 — a project saved as `.xs` in a current Studio version cannot be opened in XCS or in an older Studio release.
+- **Platforms**: Windows and macOS desktop; mobile app support following a similar staged rollout to machine support.
+- **Import formats**: Same baseline as XCS (SVG, DXF, JPG, PNG, BMP, PDF), with Studio adding broader/refined vector-format handling as part of its expanded design toolset.
+- **Export formats**: `.xcs` and `.xs` project files; direct-to-machine job sending as with XCS.
+
+### Key Workflow Differences
+
+- Studio reorganizes the processing-parameter panel and adds a **Polygon framing mode** in addition to the Rect and Outline framing modes both applications share (see Framing below).
+- Studio's design toolset is more expansive (more native vector editing tools) versus XCS's comparatively minimal design surface, which historically leaned on imported designs from external vector editors.
+- Users migrating projects from XCS to Studio should save/export as `.xcs` if they need the file to remain readable by anyone still on XCS or on Studio versions before 1.7; only use `.xs` once fully committed to the newer format.
+
+> Note: exact current version numbers for XCS and Studio should be reconfirmed against support.xtool.com at time of reading, since both are (or were, in XCS's case) actively versioned — the numbers above reflect the most recently confirmed releases at time of research.
+
+## 2. Core Processing Workflow
+
+Both XCS and xTool Studio follow the same fundamental job pipeline, though the UI details differ:
+
+1. **Import or design** — Bring in a design via file import (SVG, DXF, JPG, PNG, BMP, PDF) or create one natively with the software's built-in design tools (text, shapes, vector drawing).
+2. **Arrange on the virtual canvas** — Position, scale, and rotate design elements to match the intended physical placement on the material inside the machine's work area.
+3. **Assign a processing type per layer/object** — Each vector or bitmap object is assigned one of the core processing types:
+   - **Cut**: vector-only; cuts completely through the material along the path.
+   - **Score**: vector-only; a lighter, single-pass outline scribe/etch that does *not* cut through — used for crease lines, half-cuts, or decorative outline marks.
+   - **Engrave**: comes in two sub-modes —
+     - *Vector/fill engrave*: traces and fills vector shapes at engrave-level power.
+     - *Bitmap/raster (grayscale) engrave*: rasterizes a bitmap image line-by-line, varying power or dot duration by pixel brightness to reproduce photos/grayscale artwork.
+4. **Set processing parameters** — For the assigned processing type, configure:
+   - **Power (%)** — laser output as a percentage of the module's rated wattage.
+   - **Speed (mm/s)** — carriage travel speed during processing.
+   - **Passes** — number of times the toolpath repeats (default 1; up to 10 for engrave operations, commonly 2-4 for cuts through thicker material).
+   - **Bitmap-only parameters** (for raster/grayscale engrave):
+     - **DPI** (dots per inch; effective range roughly 1–1270 in-app; 100 lines/cm ≈ 254 DPI).
+     - **Dot Duration** (µs) — used primarily on fiber/IR modules (e.g., F1's IR laser); recommended above 100µs, typically 100–500µs.
+     - **Bitmap mode** — one of several dithering/halftone algorithms (7 modes available, including Jarvis); Jarvis is recommended for infrared/fiber engraving, while plain grayscale is recommended for blue-diode engraving.
+     - **Scan direction** — bi-directional (default, faster) or uni-directional (slower, can reduce banding artifacts on some materials).
+5. **Framing** — Before firing the laser for real, run a **Frame** pass: the machine traces the job's bounding boundary at low power (or with a positioning light/camera on camera-equipped machines) so the user can confirm placement on the physical material. Framing modes:
+   - **Rect** — traces the rectangular bounding box of the whole job.
+   - **Outline** — traces the actual outline of the design content instead of just a rectangle.
+   - **Polygon** (Studio only) — traces an arbitrary polygon boundary, useful for irregular material shapes/scraps.
+6. **Focus the laser** — Set physical focus (manual focus tool, motorized auto-focus on supported machines, or camera-assisted focus) appropriate to material thickness before processing; incorrect focus is one of the most common causes of poor cut/engrave quality.
+7. **Process the job** — Start the actual cut/score/engrave run. The software streams processing instructions to the machine over USB or Wi-Fi as the job executes.
+8. **Monitor and retrieve** — Supervise the run (never leave a running laser unattended), then remove the finished material once the job completes and the laser has fully stopped.
+
+### Laser Safety Essentials
+
+*xtool · general* · https://support.xtool.com/article/354
+
+Core xTool laser safety rules covering prohibited materials, ventilation, fire prevention, eye protection, air assist, and a pre-job checklist.
+
+# xTool Laser Safety Essentials
+
+Sources: support.xtool.com/learning-center, xtool.com. Compiled as part of an open-source xTool knowledge base. Every claim below is sourced to a specific official article with a verbatim quote where possible. **This document is a research aggregation, not a substitute for your machine's printed manual or xTool's official safety guide — always read the manual for your specific model before operating it.**
+
+---
+
+## 1. Forbidden and Dangerous Materials (read this section first)
+
+### PVC / Vinyl / Chlorine-Containing Materials — NEVER cut or engrave these
+
+This is the single most important safety rule across all xTool machines. PVC (polyvinyl chloride), vinyl, pleather/artificial leather, and any other chlorine/chloride-containing material release **toxic chlorine gas** when lased, and the resulting hydrochloric acid/corrosive vapor **damages the machine's optics and motion system**.
+
+Verbatim, from the official **Safety Guide for xTool D1 Laser Cutting & Engraving** (support.xtool.com/article/354):
+
+> "Do not engrave or cut any material that contains PVC or vinyl (plastic materials are not recommended). These materials (and other materials containing chlorine/chloride) may generate corrosive vapor that is extremely harmful to human bodies and may cause damage to the machine. Any damage caused by engraving or cutting any material containing PVC or vinyl is not covered by Makeblock's warranty."
+
+The same article's material-hazard table states:
+
+> "PVC (Polyvinyl Chloride) /vinyl/pleather/artificial leather — Emits toxic pure chlorine gas with strong and pungent odors! Never cut this material as it causes the machines to corrode, damages optical devices and the motion control system."
+
+Source: https://support.xtool.com/article/354
+
+The **xTool M2 Material Cheat Sheet** (support.xtool.com/article/3538) reiterates this for a current-generation machine and flags a common consumer mix-up:
+
+> "PVC-containing material must never be lasered... ⛔ Don't laser these: These can release toxic fumes or damage the machine — do not cut or engrave them: PVC / chlorine-containing vinyl materials... One common mix-up to flag: printable adhesive vinyl is not the same as PVC you can laser-cut. When buying 'vinyl' materials, look for a PVC-free label — and if you're not sure what it's made of, keep it out of the laser."
+
+Source: https://support.xtool.com/article/3538
+
+The **xTool F2 FAQ** (support.xtool.com/article/2818) confirms this applies to current-generation machines too:
+
+> "Avoid processing the following materials with xTool F2: PVC and other chlorinated polymers (as they release toxic chlorine gas)..."
+
+Source: https://support.xtool.com/article/2818
+
+**This is exactly why xTool's hybrid craft machines (M1, M1 Ultra, M2) include a physical cutting blade module** — so that vinyl/HTV/PVC-based craft materials can be cut mechanically instead of with the laser. Always use Blade Cut mode for vinyl-type materials on machines that have it; never attempt to laser-cut vinyl even if the software allows you to select it.
+
+### Official "Not Suitable for Processing" Material List
+
+The official **xTool P2 FAQ** (support.xtool.com/article/825) gives xTool's canonical prohibited-materials list:
+
+> "What materials can't I process with xTool P2? Do not use xTool P2 to process leather containing chromium, polyvinyl chloride, or polyvinyl butyral; and polytetrafluoroethylene, beryllium oxide, and any materials containing halogens, epoxy, or phenolic resins."
+
+Source: https://support.xtool.com/article/825
+
+The equivalent legacy list (support.xtool.com/article/253 and its zendesk mirror, covering the Laserbox product line but describing the same underlying laser-material chemistry hazards) adds **carbon fiber** explicitly and explains the mechanism:
+
+> "Chromium (VI) contains leather and artificial leather, such as leather goods, and leather products. Carbon fibers (carbon), e.g., carbon fiber products: caps, plates. Polyvinyl chloride (PVC), e.g., plastic products. Polyvinyl butyral (PVB), e.g., laminated glass, film. Polytetrafluoroethylene (PTFE / Teflon), e.g., plastic products. Beryllium oxide, e.g., high conductivity oxide ceramics, beryllium alloys, etc. And materials containing halogens (fluorine, chlorine, bromine, iodine, and astatine), epoxy resins, or phenolic resins. If laser engraving or laser cutting processes are performed on the above materials, dust or gases may be generated that may be hazardous to the laser equipment operator or the laser machine function."
+
+Source: https://support.xtool.com/article/253
+
+Summary list of officially prohibited/not-recommended materials:
+
+| Material | Why it's dangerous |
+|---|---|
+| PVC / vinyl / pleather / artificial leather | Releases toxic chlorine gas; corrodes machine and damages optics |
+| Chromium-containing leather (chromium-tanned) | Hazardous dust/gas on laser processing |
+| Polyvinyl butyral (PVB) — e.g. laminated glass, film | Hazardous dust/gas on laser processing |
+| Polytetrafluoroethylene (PTFE / Teflon) | Hazardous dust/gas on laser processing |
+| Beryllium oxide (ceramics, beryllium alloys) | Hazardous dust/gas on laser processing |
+| Any halogen-containing material (fluorine, chlorine, bromine, iodine, astatine) | Hazardous dust/gas on laser processing |
+| Epoxy resins | Hazardous dust/gas on laser processing |
+| Phenolic resins | Hazardous dust/gas on laser processing |
+| Carbon fiber / coated carbon fiber | Emits noxious/harmful fumes |
+
+### Other Dangerous Materials (official warnings)
+
+The D1 Safety Guide's material-hazard table (support.xtool.com/article/354) gives verbatim warnings for several additional common craft materials:
+
+> "ABS — Exudes cyanide gas and tends to melt. ABS doesn't work well with a laser cutter as it is apt to melt rather than vaporize, and is likely to catch fire and leaves melted gooey deposits. Besides, ABS is not a good choice for engraving because it tends to melt."
+>
+> "HDPE — Melts and easily catches fire."
+>
+> "Polystyrene Foam — Melts and easily catches fire."
+>
+> "Polypropylene Foam — Melts and easily catches fire."
+>
+> "Polycarbonate/latex paint — Changes color and catches fire."
+>
+> "Coated Carbon Fiber — Emits noxious fumes."
+>
+> "Acrylic — Emits noxious fumes. For your information, most 450nm laser can pass through acrylic. Laser beams emitted by semiconductor laser devices such as xTool D1 and M1 range from 450nm to 460nm in wavelength, which means most laser beams pass through acrylic instead of being absorbed."
+
+Source: https://support.xtool.com/article/354
+
+The **F2 FAQ** (support.xtool.com/article/2818) adds fiberglass and glass/reflective-material cautions specific to current hardware:
+
+> "Avoid processing the following materials with xTool F2: ...Carbon fiber and fiberglass (as they emit harmful fumes); Polyethylene film or foam (as they melt easily and deliver poor quality); Bare glass or crystal (as they may easily crack; use black tape if necessary); Highly reflective or fluffy materials, such as cotton (as they may cause focus errors)."
+
+Source: https://support.xtool.com/article/2818
+
+The **M2 Material Cheat Sheet** (support.xtool.com/article/3538) separately flags **polycarbonate (PC)** and unknown-composition leather/foam:
+
+> "⛔ Don't laser these: ...Polycarbonate (PC); Leather or foam of unknown composition."
+
+Source: https://support.xtool.com/article/3538
+
+**General rule for any unknown material**: per the D1 Safety Guide:
+
+> "Do not engrave or cut any unknown materials. Vaporization/melting of many materials, which include but are not limited to PVC and polycarbonate, may release harmful smoke."
+
+Source: https://support.xtool.com/article/354
+
+If you don't know exactly what a material is made of (no manufacturer spec sheet or MSDS), treat it as unsafe until proven otherwise — the M2 sheet echoes this for foam specifically: "Must confirm the material is safe; PVC/EVA and similar need caution — check the MSDS first."
+
+### Reflective Materials — equipment damage risk
+
+> "Warning: Do not process reflective materials such as mirrors. It is extremely dangerous to get laser beams reflected, which also causes damage to laser devices."
+
+Source: https://support.xtool.com/article/354
+
+This extends to highly reflective metals like polished/mirror-finish stainless steel: reflected beam energy can damage a diode laser module (support.xtool.com/article/1716, F1-series material guidance). Always test a small area first and never operate the machine's lid/cover open when processing reflective stock.
+
+---
+
+## 2. Ventilation and Fume Extraction
+
+Laser cutting/engraving vaporizes material and produces smoke, fumes, and fine particulates regardless of how "safe" the material is — proper ventilation is required for every job, not just risky materials.
+
+> "Lasers create fumes and smoke. It is important to create a proper ventilation system to ensure respiratory safety. Ventilation could be through a window or an air purifying system."
+
+Source: https://support.xtool.com/article/1275 ("10 Tips to Ensure a Safe and Clean Lasering Experience")
+
+The D1 Safety Guide reinforces this in its fire-safety section:
+
+> "Ensure that the workspace is well ventilated, so that the smoke can be discharged properly."
+
+Source: https://support.xtool.com/article/354
+
+For enclosed CO2 machines like P2, xTool documents two supported exhaust paths:
+
+> "How to exhaust the smoke out of the machine? Way 1: Connect one end of the smoke exhaust pipe to the machine and the other end to the open air. The fan inside the machine exhausts the smoke out of the machine. Way 2: Connect the other end of the smoke exhaust pipe to a purifier. You can purchase xTool Smoke Purifier..."
+
+Source: https://support.xtool.com/article/825
+
+The F2 FAQ requires ventilation explicitly as a Class 4 laser safety precaution:
+
+> "Use an air purifier or exhaust system for proper ventilation."
+
+Source: https://support.xtool.com/article/2818
+
+**Practical takeaway**: vent to open air (window duct) or use a dedicated fume/smoke purifier (e.g., xTool Smoke Purifier) every time you run the machine — do not rely on running it in a closed room "just this once," even for materials considered safe.
+
+---
+
+## 3. Fire Safety
+
+Laser processing is inherently a fire risk because the process works by heating material to the point of vaporization, and most craft materials are flammable.
+
+### Never leave a running laser unattended
+
+This is repeated as the single most emphasized fire-safety rule across xTool's official documentation:
+
+> "Keep watching: Never leave your laser unattended while it is running in case of fire."
+
+Source: https://support.xtool.com/article/1275
+
+> "Do not leave the machine unattended when it is working. If the machine works with incorrect settings and is left unattended for a long period of time, or if a mechanical or electrical fault occurs, a fire may be caused."
+
+Source: https://support.xtool.com/article/354
+
+### Fire watch / fire extinguisher
+
+> "Always have a fire extinguisher nearby: Always keep a well-maintained CO2 fire extinguisher or a fire blanket within arm's reach of your laser. If it's a small flame, a spray bottle is enough."
+
+Source: https://support.xtool.com/article/1275
+
+The D1 Safety Guide adds housekeeping guidance to reduce fire spread risk:
+
+> "Do not stack materials (especially organic ones, such as paper) around the machine. They may cause the spread of flames and increase the risk of material ignition."
+>
+> "Ensure that the area around the machine is clean without any cluttered flammable materials, explosives, or volatile solvents, such as acetone, alcohol, or gasoline. Keep a fire extinguisher and perform regular maintenance and inspection of it."
+>
+> "Clean the machine regularly. Excessive accumulation of residues and chippings from cutting and engraving may increase the risk of fire."
+
+Source: https://support.xtool.com/article/354
+
+### Vector cutting is the highest fire-risk operation
+
+> "When the machine cuts or engraves a material, a high-density laser beam falls on the material, heating up the surface of the material to vaporize it without burning. But most materials are inherently flammable and may be ignited to form an open flame that may burn down the machine (even if it is made of flame-retardant materials) and its surroundings. From our experience, using laser to perform vector cutting is most likely to produce an open flame."
+
+Source: https://support.xtool.com/article/354
+
+### Material-specific fire-risk thresholds
+
+- **P2 (CO2 55W)**: "When cutting plywood, you are advised not to cut a piece thicker than 12mm. The cutting of thick plywood may cause a fire." — official P2 FAQ, https://support.xtool.com/article/825
+- **S1**: triggers a dedicated fire-risk error code (M53 F5) when a job combines a small design area (≤10x10cm), high power (≥90%), and low speed (≤10mm/s) — this specific combination concentrates enough heat in a small area to raise ignition risk. See support.xtool.com/article/1481.
+- **Oily/resinous woods**: "Be careful about cutting oily or very resinous woods to prevent fire. Watch out while cutting wood at a speed under 2% at full power." — https://support.xtool.com/article/354
+- **Cardboard/carton**: "Cuts well but may catch fire. Watch out for fire and be attentive to cutting." — https://support.xtool.com/article/354
+
+### Emergency response
+
+The F2 FAQ gives the most explicit emergency instruction found in official documentation:
+
+> "Press the emergency stop button immediately if you see flames, smoke, or hear abnormal sounds."
+
+Source: https://support.xtool.com/article/2818
+
+---
+
+## 4. Eye Protection
+
+Laser light — including reflected/scattered light, not just the direct beam — can cause permanent eye damage, and the relevant wavelength ranges are NOT limited to visible light.
+
+> "Eye protection is a necessity: Wear eye protection within the ranges of 190nm-460nm & 800nm-1100nm any time you are working with an active laser."
+
+Source: https://support.xtool.com/article/1275
+
+This dual range matters because xTool's product line spans multiple laser wavelengths: blue diode lasers (~445-460nm, covered by the first range) and infrared/fiber lasers (~1064nm, covered by the second range) are both in active use across D1 Pro, S1, M1, F1, and F1 Ultra.
+
+For the D1 specifically:
+
+> "Although a hood is provided to shield you from some laser light, you still need to wear the goggles to protect your eyes."
+
+Source: https://support.xtool.com/article/354
+
+For CO2 machines (P2), goggles are optional because the lid fully filters the beam, but if purchased, must match the CO2 wavelength — not the diode/fiber ranges above:
+
+> "If I need to purchase protective goggles, what specifications are required? The lid is designed to filter laser light, so you don't need to buy separate protective goggles. However, if you do, make sure they have an OD4 protection level and are wavelength-rated for 10640nm."
+
+Source: https://support.xtool.com/article/825
+
+For F2 (dual blue-light 445nm + infrared 1064nm, Class 4):
+
+> "Always wear laser goggles rated for 445 nm and 1064 nm laser... When operating with the protective enclosure open, stay ≥ 0.5 m away and wear goggles and a mask."
+
+Source: https://support.xtool.com/article/2818
+
+**Key principle**: laser safety eyewear must be rated for the SPECIFIC wavelength(s) your machine's laser module(s) emit — a pair of goggles rated for one wavelength range does not protect against another. Always check your exact machine's laser type(s) before buying eyewear, and re-check when using a dual-laser machine like F1/F1 Ultra/F2 across both its blue-diode and infrared/fiber modules.
+
+---
+
+## 5. Air Assist
+
+Air assist is often thought of purely as a cut-quality feature, but it is also a safety feature: it actively displaces the hot combustion byproducts and flammable off-gas at the kerf, reducing sustained-flame risk and keeping optics clear of debris that could otherwise absorb stray energy and create a secondary heat source.
+
+> "Air assist for cleaning cutting: Laser engraving and cutting can generate a significant amount of heat, especially when working with dense or thick materials. An air assist will ensure a cleaner cut and engrave in your workpiece."
+
+Source: https://support.xtool.com/article/1275
+
+The M2 cheat sheet frames it explicitly as a pre-job checklist item, alongside protective gear and material shielding:
+
+> "Turn on air-assist. Air-assist blows away dust, smoke, and char, keeps the lens cleaner, and keeps the cutting path clear."
+
+Source: https://support.xtool.com/article/3538
+
+**Practical takeaway**: always enable air assist when your machine has it, especially for cutting operations (the highest fire-risk operation type) and on thick/dense materials where heat buildup is greatest.
+
+---
+
+## 6. General Safety Guidance
+
+### Enclosure
+
+> "Laser Enclosure for all-around protection: Utilizing an enclosure that surrounds the entire laser will eliminate the risk of accidental injury to people and pets by ensuring debris remains within the enclosure."
+
+Source: https://support.xtool.com/article/1275
+
+Machines vary in enclosure design: S1, P2, F1 Ultra, and F2 are enclosed (Class 1 or Class 4 with enclosure) by default, while D1 Pro is an open-frame machine requiring the user to provide their own shielding/enclosure and extra caution. Per the F2 FAQ's Class 4 classification logic:
+
+> "Even though xTool F2 has a protective enclosure, it remains a Class 4 laser device because you can operate it with its protective enclosure open. According to laser safety standards, if the beam can be exposed under any condition, the device must be classified as Class 4. Always keep the protective enclosure closed and wear protective goggles during operation."
+
+Source: https://support.xtool.com/article/2818
+
+### Machine inspection and workspace condition
+
+> "Check the machine for damage every time before you use it. Do not operate it in any way when any damage or defect is found. Ensure that the workspace is clean and flat."
+
+Source: https://support.xtool.com/article/354
+
+### Do not disassemble or modify
+
+> "Do not disassemble the machine or change its structure in any way without authorization. Do not modify or decompile its operating system... Do not operate the machine when any part of it is removed. Removing any part may expose the laser system and cause damage to the machine."
+
+Source: https://support.xtool.com/article/354
+
+### Electrical safety
+
+> "Do not disassemble the machine when it is connected to a power supply. Otherwise, an electric shock may be caused."
+
+Source: https://support.xtool.com/article/354
+
+### Keep children and pets away; secure the machine after use
+
+> "Keep the device away from children and remove the key after use."
+
+Source: https://support.xtool.com/article/2818 (F2 FAQ)
+
+### Cleaning and maintenance reduce risk, not just improve output
+
+> "Cleaning after lasering: It is important to clean the scraps, debris, and dust from your working area after each project. This will reduce the risk of fire and/or exposure to harmful fumes or particles."
+>
+> "Maintenance for a longer life span: Dust and debris can accumulate within the machine and cause reduced efficiency, decreased performance, and potential damage. It is important to follow a regular maintenance plan to ensure the longevity of the laser."
+
+Source: https://support.xtool.com/article/1275
+
+### Read the manual for your specific machine
+
+> "Read the manual: Read the safety and operating instructions thoroughly prior to using the laser. Make sure you follow all the limits and know all the risks of operating your laser."
+
+Source: https://support.xtool.com/article/1275
+
+### Temperature operating range
+
+> "The machine works properly at the temperature of 0°C to 35°C and can be stored properly at the temperature of 0°C to 45°C. Do not operate it at a temperature lower than 0°C."
+
+Source: https://support.xtool.com/article/354
+
+---
+
+## Quick-Reference Checklist
+
+Before starting any job:
+- [ ] Confirm the material is not PVC/vinyl/chlorine-containing, and not on the prohibited list (chromium leather, PVB, PTFE, beryllium oxide, halogens, epoxy/phenolic resins, carbon fiber/fiberglass) or otherwise unknown-composition
+- [ ] Ventilation/fume extraction running (open-air duct or smoke purifier)
+- [ ] Air assist enabled
+- [ ] Fire extinguisher (CO2) or fire blanket within arm's reach
+- [ ] Correct-wavelength laser safety eyewear on hand if the enclosure doesn't fully shield you
+- [ ] Enclosure/cover closed and workspace clear of clutter and flammable materials nearby
+- [ ] Someone present and watching for the entire duration of the job — never walk away
+- [ ] Machine inspected for visible damage before powering on
+
+---
+
+*Compiled from support.xtool.com/learning-center. All quotes verbatim from the cited official articles as of research date. Always consult your specific machine's printed manual and the latest version of these official articles, since safety guidance may be updated over time.*
+
+### LightBurn UDP Automation Interface
+
+*lightburn · LightBurn* · https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/
+
+LightBurn exposes an official UDP-based automation interface for loading files and starting jobs programmatically.
+
+## LightBurn UDP Automation
+
+**Reference:** https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/
+
+LightBurn (v1.2.0+) ships an officially documented UDP automation interface. It is designed for integration with external software, CNC routers, or custom automation scripts.
+
+### Ports
+
+| Direction | Port  | Protocol |
+|-----------|-------|----------|
+| Send to LightBurn | **19840** | UDP |
+| Receive replies | **19841** | UDP |
+
+Your script must **bind** to 19841 so LightBurn knows where to send replies.
+
+### Commands
+
+Commands are plain ASCII strings. Terminate with nothing (no newline required).
+
+| Command | Description |
+|---------|-------------|
+| `PING` | Health check. Returns `OK` if LightBurn is running. |
+| `STATUS` | Returns current state: `OK` (idle) or `!` (job running / busy). |
+| `LOADFILE:<path>` | Open a file. If current project has unsaved changes, LightBurn prompts the user. |
+| `FORCELOAD:<path>` | Open a file, discarding unsaved changes without prompting. |
+| `IMPORT:<path>` | Import a file into the current project (adds to existing shapes). |
+| `LASER:<device name>` | Switch to the named device. Name must match **Edit > Device Settings** exactly. |
+| `START` | Begin the current laser job. ⚠ **Runs the laser.** |
+| `CLOSE` | Close the current file. Prompts if unsaved. |
+| `FORCECLOSE` | Close without saving, no prompt. |
+
+### Reply Codes
+
+| Reply | Meaning |
+|-------|---------|
+| `OK` | Command accepted and executed successfully. |
+| `!` | Error or busy — LightBurn is running a job, or the command failed. |
+| `?` | Unknown or invalid command string. |
+
+### Notes
+
+- The `<path>` in LOADFILE/FORCELOAD/IMPORT must be an **absolute path** on the machine where LightBurn is running. Relative paths do not work.
+- Enable the interface in **Edit > Settings > File Settings > Enable UDP Automation**.
+- Because the MCP server typically runs remotely (cloud / different machine), the UDP commands must be executed by a local script on the same machine as LightBurn. Use the `lightburn_plan_udp_run` tool to generate a ready-to-run Python 3 script.
+- `START` initiates a **real laser job** — ensure the job has been verified in LightBurn's preview pane first.
+
+### LightBurn Layer Types: Cut, Scan, Image, Offset, Tool
+
+*lightburn · LightBurn* · https://docs.lightburnsoftware.com/latest/Guides/CutSettings/
+
+LightBurn uses different cut layer types (CutSetting) to control how shapes are processed: line-by-line fill, vector cut, or image burn.
+
+## LightBurn CutSetting Layer Types
+
+Every shape in a LightBurn project is assigned a **Cut Index** pointing to a **CutSetting** layer. The layer type controls how LightBurn processes the shapes on that layer.
+
+### Layer Types
+
+| Type | `type=` value | Description |
+|------|---------------|-------------|
+| **Line (Vector Cut)** | `Cut` | Follows the vector outline. Used for cutting and scoring. |
+| **Fill (Scan/Engrave)** | `Scan` | Raster-fills the closed shape line by line. Used for engraving. |
+| **Offset Fill** | `Offset` | Fills by inflating/deflating the outline in steps. Less common. |
+| **Image** | `ScanImage` | For bitmap images embedded in the project. |
+| **Tool Layer** | `Tool` | Not sent to the laser — used for alignment jigs, reference marks. |
+
+### Key CutSetting Fields
+
+All fields are child elements of `<CutSetting>` in the form `<Name Value="x"/>`.
+
+| Field | Unit | Description |
+|-------|------|-------------|
+| `speed` | **mm/sec** | Head travel speed. LightBurn's UI shows mm/min but the file stores mm/sec. |
+| `maxPower` | 0-100 % | Maximum laser power. |
+| `minPower` | 0-100 % | Minimum power (used with variable-speed moves). |
+| `numPasses` | integer ≥1 | How many times to repeat the operation. |
+| `interval` | mm | Scan (fill) line spacing. DPI = 25.4 / interval. |
+| `bidir` | 0/1 | Bidirectional scanning (faster; slight misalignment on older machines). |
+| `angle` | degrees | Scan angle (0 = horizontal, 90 = vertical). |
+| `kerf` | mm | Kerf offset for cut compensation. |
+| `runBlower` | — | **Inverse default:** absent = air assist ON. Only emit `<runBlower Value="0"/>` to turn it OFF. |
+| `priority` | integer | Layer execution order (lower = earlier). |
+
+### Fill Layer Requirement
+
+Shapes on a `Scan` (fill) layer **must be closed paths**. LightBurn silently drops open paths on fill layers without an error message. Always close your paths before assigning them to a fill layer.
+
+### DPI vs. Interval: Choosing Engrave Resolution in LightBurn
+
+*lightburn · LightBurn*
+
+LightBurn stores fill line spacing as 'interval' in mm. DPI and interval are interconvertible: interval = 25.4 / DPI.
+
+## DPI and Line Interval in LightBurn
+
+LightBurn's fill (Scan) layers use **interval** — the distance in millimetres between adjacent scan lines — rather than DPI directly.
+
+### Conversion Formula
+
+```
+interval_mm = 25.4 / DPI
+DPI = 25.4 / interval_mm
+```
+
+### Common Values
+
+| DPI | Interval (mm) | Use case |
+|-----|--------------|----------|
+| 127 | 0.200 | Fast, coarse engrave — wood grain texture |
+| 254 | 0.100 | **Default / general purpose** — good balance of speed and detail |
+| 338 | 0.075 | Finer detail, smoother gradients |
+| 508 | 0.050 | High detail — slower, more heat buildup |
+| 1016 | 0.025 | Very fine — diminishing returns on most materials |
+
+### Choosing the Right DPI
+
+- **Wood:** 254 DPI (0.1 mm) is the standard community starting point. Lines become visible below ~127 DPI on smooth surfaces.
+- **Acrylic:** 254–338 DPI for smooth frosted appearance.
+- **Glass:** 338 DPI (0.075 mm) or higher to reduce micro-fracture chipping.
+- **Leather:** 254 DPI is sufficient for most artwork.
+- **Slate/Stone:** 254 DPI works well; higher DPI doesn't improve results much.
+
+### Bidirectional Scanning
+
+The `bidir` flag (1 = on) doubles effective speed by scanning in both directions. On older or less precisely calibrated machines it can cause a slight horizontal offset between forward and return passes. Disable (`bidir=0`) if you see banding artefacts in fine detail.
+
+### Overscan
+
+The `overscan` field (in percent of line length) adds extra travel beyond the edge of the shape to let the head decelerate before reversing. Increase it if the ends of your fill lines show burn marks from the head dwelling while decelerating.
+
+### The .lbrn2 Format vs. the Older .lbrn Format
+
+*lightburn · LightBurn*
+
+LightBurn uses .lbrn2 (XML, introduced ~2020) as its primary project format; the older .lbrn is a legacy format. Both are XML but differ in structure.
+
+## .lbrn2 vs .lbrn — LightBurn Project File Formats
+
+### .lbrn (legacy)
+
+The original LightBurn project format. XML-based, with an older schema. Most LightBurn installations can still open .lbrn files, but new projects are saved as .lbrn2.
+
+### .lbrn2 (current)
+
+Introduced approximately 2020. Also XML, but with a revised schema:
+- Root element: `<LightBurnProject AppVersion="..." FormatVersion="1" ...>`
+- CutSettings are child elements with property sub-elements (`<Name Value="x"/>`) rather than attributes.
+- Shapes use `<XForm>` for affine transforms.
+- Rect/Ellipse have native Shape types (no need to convert to paths).
+- VertList/PrimList encoding for Path shapes is compact and positional.
+
+### Key .lbrn2 Facts
+
+| Aspect | Detail |
+|--------|--------|
+| Encoding | UTF-8 XML, uncompressed |
+| Extension | `.lbrn2` |
+| Rect XForm | Translation positions the **center** of the rectangle, not top-left |
+| Speed units | **mm/sec** in the file (LightBurn UI shows mm/min) |
+| Booleans | `0` / `1` |
+| runBlower | Absent = ON; `<runBlower Value="0"/>` = OFF |
+| Thumbnail | `<Thumbnail Source="{raw base64, no data: prefix}"/>` |
+| Max layers | 30 CutSetting entries |
+
+### Thumbnail Note
+
+Never place an XML comment (`<!-- -->`) before the `<Thumbnail>` element — this is a known LightBurn bug that causes it to crash when opening the file.
+
+### Official Documentation Status
+
+The .lbrn2 format is **not officially documented** by LightBurn Software LLC. The structure described here is derived from community reverse-engineering (nuCarve tooling, LightBurn forum analysis). Always verify generated files in LightBurn's preview pane before running a laser job.
+
+### Connecting a Machine to LightBurn: Device Profiles
+
+*lightburn · LightBurn* · https://docs.lightburnsoftware.com/latest/Guides/DeviceSetup/
+
+How to add a machine to LightBurn using Edit > Devices, choosing the right controller type, and setting work area.
+
+## Adding a Machine to LightBurn
+
+### Steps
+
+1. Open **Edit > Devices** (or the 'Devices' button in the Laser panel).
+2. Click **Create Manually** (if LightBurn doesn't auto-detect) or **Find My Laser**.
+3. Select your **controller type**:
+   - **GRBL** — for all GRBL-based diode lasers (Ortur, Atomstack, Sculpfun, Creality Falcon, etc.)
+   - **Ruida** — for most enclosed CO2 lasers (Thunder, Boss, OMTech, Monport, Aeon, etc.)
+   - **Trocen** — for machines with Trocen AWC controllers
+   - **Galvo (JCZ)** — requires the separate LightBurn Galvo license
+   - **Smoothieware** — for Cohesion3D and similar GRBL-compatible boards
+4. Set the **work area** (X/Y dimensions in mm). Must match your machine exactly — wrong values cause jobs to run off the edge.
+5. Set the **origin** (home position corner). Most GRBL machines home front-left; most Ruida machines home rear-left. Mismatch causes mirrored or offset output.
+6. Choose your **connection** (USB-Serial or Network/Ethernet/Wi-Fi).
+
+### Origin / Home Position
+
+The most common setup problem. If your job appears mirrored or offset:
+- In LightBurn, check **Edit > Device Settings > Origin** matches your machine's physical home corner.
+- For GRBL: home is usually front-left (X=0,Y=0 at front-left). LightBurn origin = bottom-left.
+- For Ruida: home is usually rear-left. LightBurn origin = top-left.
+
+### K40 / M2-Nano
+
+The stock K40 Lihuiyu M2-Nano controller is **not supported by LightBurn**. You must replace the controller board (Mini Gerbil, Cohesion3D LaserBoard, or similar) to use LightBurn. The stock software for M2-Nano is K40 Whisperer.
+
+### LightBurn License
+
+LightBurn has a one-time purchase license per device class. Standard licenses cover GRBL, Ruida, Trocen, etc. Galvo/fiber machines require a separate Galvo license. Licenses include 1 year of updates; the software continues to work after the update period expires.
+
+### Epilog PrintAPI: Overview and Licensing Posture
+
+*epilog · PrintAPI* · https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+What the Epilog PrintAPI is, how this pack uses it, and the critical legal distinction between using the API and redistributing Epilog's software.
+
+## Epilog PrintAPI: Overview
+
+Epilog Laser publishes an **official, supported programmatic interface** called the PrintAPI. It converts SVG artwork + a JSON settings file + a machine model identifier into a `.prn` print file that the laser understands. The `.prn` file can then be sent to the machine's Ethernet IP address via raw TCP.
+
+### What This Pack Does
+
+This pack (`@laser-mcp/vendor-epilog`) generates:
+1. A **validated JSON settings file** targeting the correct generator for your machine.
+2. A **colour-layered SVG** where each operation type (cut/score/engrave) is rendered in its canonical colour so Epilog's `color_filter` can target each layer.
+3. The **exact CLI command** you run against *your own* locally-installed copy of Epilog's runner.
+
+This pack **does NOT**:
+- Bundle, embed, download, or execute Epilog's runner binary or WASM.
+- Copy Epilog's schema JSON files.
+- Claim to be affiliated with Epilog Laser.
+
+### Licensing Reality
+
+The Epilog PrintAPI runner is released under a **proprietary license** (SPDX NOASSERTION). Key terms:
+- Personal, non-assignable, non-transferable, royalty-free, commercial use.
+- **"Without the rights to create derivative works."**
+- *Distributing verbatim copies of the Software's output* is explicitly permitted.
+
+This means: you may use the runner to generate `.prn` files and distribute those files. You may NOT redistribute the runner binary itself. This pack therefore only produces inputs and invocations — you download and run Epilog's software yourself.
+
+### Where to Get the Runner
+
+Download from Epilog's official GitHub release page:
+https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+Epilog also documents the API at:
+https://www.epiloglaser.com/laser-features/print-api/
+
+### The Four Epilog Generators: Which One Does Your Machine Use?
+
+*epilog · PrintAPI* · https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+The PrintAPI has four distinct JSON schema generators. Passing the wrong one to the runner causes an immediate fatal error. This guide explains each generator and which machines use it.
+
+## The Four Epilog PrintAPI Generators
+
+The runner CLI requires you to specify the machine model, and each model maps to exactly one generator. Passing the wrong generator shape causes the runner to reject the settings with a schema error.
+
+### Generator 1: Processes (current machines)
+
+Used by all current-generation Epilog machines. Key differences:
+- **`firmware_version`** (string) is **required** at the top level.
+- **`resolution`** and **`engrave_direction`** are per-process, inside each `engrave_process` object.
+- **`autofocus`** is an **enum string**: `"off"` | `"plunger"` | `"thickness"` (not boolean).
+
+Machines: `pro24`, `pro32`, `pro36`, `pro48`, `ascent12/24/36`, `edge12/24/36` (default), `maker12/24/36`, `g100_4x4`, `g100_6x6`.
+
+### Generator 2: G2
+
+Used exclusively by the `g2` galvo machine.
+- **`engrave_process` is NOT available** — use `vector_process` or `hatch_process`.
+- `autofocus` is a **boolean**.
+- No `firmware_version` required.
+
+Machines: `g2`.
+
+### Generator 3: Fusion (original series)
+
+Used by the original Fusion and Fusion M2 machines.
+- **`engrave_resolution`** (uint16 DPI) and **`engrave_direction`** are **top-level** (global, not per-process).
+- Also requires three additional top-level booleans: `vector_grid`, `vector_speed_half`, `vector_power_comp`.
+- `autofocus` is a **boolean**.
+
+Machines: `fusion32_m2`, `fusion40_m2`, `fusion32`, `fusion32_fibermark`, `fusion40`.
+
+### Generator 4: Legacy
+
+Used by older Epilog machines (FiberMark, Zing, Helix, Mini, Ext).
+- Like Fusion: `engrave_resolution` and `engrave_direction` are top-level.
+- `autofocus` is a **boolean**.
+- **Autofocus is unavailable** on `fibermark24`, `fibermark24_s2`, `zing16`, `zing24` — omit the field for those machines.
+
+Machines: `fibermark24`, `fibermark24_s2`, `zing16`, `zing24`, `helix24`, `mini18`, `mini24`, `ext36`.
+
+### Quick Reference Table
+
+| Machine ID | Generator | autofocus type | resolution location | firmware_version |
+|---|---|---|---|---|
+| pro24/32/36/48 | Processes | enum string | per-process | required |
+| ascent12/24/36 | Processes | enum string | per-process | required |
+| edge12/24/36 | Processes | enum string | per-process | required |
+| maker12/24/36 | Processes | enum string | per-process | required |
+| g100_4x4/6x6 | Processes | enum string | per-process | required |
+| g2 | G2 | boolean | N/A (no engrave) | not required |
+| fusion32_m2/40_m2 | Fusion | boolean | top-level global | not required |
+| fusion32/40 | Fusion | boolean | top-level global | not required |
+| fusion32_fibermark | Fusion | boolean | top-level global | not required |
+| fibermark24/24_s2 | Legacy | boolean (omit) | top-level global | not required |
+| zing16/24 | Legacy | boolean (omit) | top-level global | not required |
+| helix24/mini18/mini24/ext36 | Legacy | boolean | top-level global | not required |
+
+### Colour Filter Workflow: Mapping Artwork Layers to Laser Processes
+
+*epilog · PrintAPI* · https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+How to use Epilog's color_filter to map different colours in your SVG to different laser processes (cut, engrave, hatch).
+
+## Colour Filter Workflow
+
+Epilog's `color_filter` is the standard way to send artwork with multiple operation types (e.g. cut + engrave) in a single job. Each process in the settings JSON captures only the SVG elements whose stroke or fill matches its filter.
+
+### Canonical Colour Assignments (this pack)
+
+This pack uses these standard colours:
+
+| Operation | Colour | Role |
+|---|---|---|
+| cut | `#FF0000` (red) | Stroke, no fill |
+| score | `#0000FF` (blue) | Stroke, no fill |
+| engrave | `#000000` (black) | Fill, no stroke |
+
+### How to Set Up a Two-Process Job
+
+```json
+{
+  "job_name": "my-job",
+  "copies": 1,
+  "autofocus": "plunger",
+  "firmware_version": "1.4.0",
+  "processes": [
+    {
+      "_of": "engrave_process",
+      "name": "Engrave (black)",
+      "enabled": true,
+      "filter": { "_of": "color_filter", "colors": ["#000000"] },
+      "resolution": 300,
+      "engrave_direction": "down",
+      "speed": 70,
+      "power": 60,
+      "cycles": 1
+    },
+    {
+      "_of": "vector_process",
+      "name": "Cut (red)",
+      "enabled": true,
+      "filter": { "_of": "color_filter", "colors": ["#FF0000"] },
+      "speed": 20,
+      "power": 80,
+      "cycles": 1,
+      "vector_sorting": "optimized"
+    }
+  ]
+}
+```
+
+### Tips
+- Processes are executed in array order. Put engraving before cutting so the material is intact during engraving.
+- Use `all_filter` only for single-process jobs; it captures every element regardless of colour.
+- `stroke_filter` can capture elements by their stroke width, useful for mixed SVG sources.
+- The `attribute_filter` captures elements by a specific SVG attribute, giving fine-grained control.
+- The `epilog_design_to_svg` tool generates a colour-layered SVG with the correct colours automatically.
+
+### Engrave vs Vector vs Hatch: Process Types, Keys, and Units
+
+*epilog · PrintAPI* · https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+Detailed reference for all three Epilog process types and their parameters, including units and valid ranges.
+
+## Epilog Process Types Reference
+
+### Common to all processes
+- `_of`: discriminant — `"engrave_process"` | `"vector_process"` | `"hatch_process"`
+- `name` (string): display name for the process.
+- `enabled` (boolean): set `false` to skip this process without removing it.
+- `filter`: `all_filter` | `color_filter` | `stroke_filter` | `attribute_filter`.
+- `cycles` (uint16, 1-65535): number of passes over each element.
+- `laser_type`: `"co2"` | `"fiber"` (dual-source machines only).
+- `thickness` / `offset` / `focus`: number (mm) or string with unit (`"3mm"`, `"0.1in"`).
+- `air_assist` (boolean).
+
+### engrave_process
+
+Raster scan across filled artwork. NOT available on G2.
+
+- `resolution` (uint16 DPI): raster resolution. On **Processes** generator: required per-process. On **Fusion/Legacy**: set globally as `engrave_resolution`.
+- `engrave_direction`: `"up"` | `"down"`. Same placement rule as resolution.
+- `dithering`: `"none"` | `"standard"` | `"floyd_steinberg"` | `"jarvis"` | `"stucki"` | `"bayer"` | `"brighten"` | `"grayscale_3d"`. **`grayscale_3d` is rejected on fiber laser processes.**
+- `operations`: array of image-processing operations applied before engraving.
+- `speed`: integer percent 1-100 (preferred) or absolute string `"50mm/s"` (caution: known firmware bugs on some versions).
+- `power`: integer percent 1-100.
+- `unidirectional` (boolean): scan in one direction only (slower, more consistent).
+- `precision_sync` (boolean): enhanced timing sync.
+
+### vector_process
+
+Follows vector paths. Works on all generators and machines.
+
+- `speed` / `power`: same as engrave.
+- `vector_sorting`: `"optimized"` (default) | `"none"`.
+- `beziers` (boolean): process bezier curves natively.
+- `laser_side`: object defining which side of a path the laser cuts. Shape:
+  ```json
+  { "closed": { "_of": "right_hand_rule" }, "open": { "_of": "right_hand_rule" }, "kerf": { "value": 0.1, "unit": "mm" } }
+  ```
+  Closed path options: `outside`, `inside`, `right_hand_rule`, `left_hand_rule`.
+  Open path options: `right_hand_rule`, `left_hand_rule`.
+- `optimize_cycles` (boolean): optimize cycle order.
+
+### hatch_process
+
+Fills shapes with a hatch pattern.
+
+- `patterns` (array, required, non-empty): each pattern has `pattern_type`, `speed`, `power`, `passes`.
+- `isolate_shapes` (boolean).
+- `optimize_hatch_sort` (boolean).
+
+### Units Summary
+
+| Parameter | Type | Notes |
+|---|---|---|
+| speed | int 1-100 | percent (preferred) |
+| speed | string | `"50mm/s"` / `"5cm/s"` / `"2in/s"` — use with caution, firmware bugs |
+| power | int 1-100 | percent |
+| frequency | number | percent |
+| frequency | string | `"20kHz"` / `"1MHz"` / `"20000Hz"` (fiber only) |
+| waveform | number | percent |
+| waveform | string | `"100ns"` (MOPA/waveform-fiber only) |
+| thickness/offset/focus/kerf | number | mm |
+| thickness/offset/focus/kerf | string | `"3mm"` / `"0.1in"` / `"0.5cm"` |
+
+### 3D Engraving and Stamp Mode Recipes
+
+*epilog · PrintAPI* · https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+How to set up 3D engraving (grayscale depth) and stamp mode (relief engraving for rubber stamps) using engrave_process operations.
+
+## 3D Engraving and Stamp Mode
+
+These are NOT separate process types — they are special configurations of `engrave_process` using the `dithering` and `operations` fields.
+
+### 3D Engraving
+
+Uses the pixel greyscale value to control laser power, creating a variable-depth surface.
+
+```json
+{
+  "_of": "engrave_process",
+  "name": "3D Engrave",
+  "enabled": true,
+  "filter": { "_of": "all_filter" },
+  "resolution": 600,
+  "engrave_direction": "down",
+  "dithering": "grayscale_3d",
+  "speed": 20,
+  "power": 80,
+  "operations": [
+    {
+      "_of": "map",
+      "value_map": [[0.0, 0.0], [0.5, 0.3], [1.0, 1.0]],
+      "interpolation": "linear"
+    }
+  ]
+}
+```
+
+**Important constraints:**
+- `grayscale_3d` dithering is **CO2 only** — rejected on fiber laser processes.
+- Use high resolution (600+ DPI) for best depth detail.
+- The `map` operation lets you define a custom power curve for the depth mapping.
+
+### Stamp Mode
+
+Creates a raised relief on laser-grade rubber for use as a physical stamp.
+
+```json
+{
+  "_of": "engrave_process",
+  "name": "Stamp",
+  "enabled": true,
+  "filter": { "_of": "all_filter" },
+  "resolution": 600,
+  "engrave_direction": "down",
+  "dithering": "none",
+  "speed": 20,
+  "power": 80,
+  "operations": [
+    { "_of": "invert" },
+    { "_of": "dilate", "distance": 0.5 },
+    { "_of": "distance_transform", "distance": 2.0 }
+  ]
+}
+```
+
+**Operation pipeline:**
+1. `invert` — flip black/white so the stamp image is the raised area.
+2. `dilate` — expand edges slightly for shoulder width.
+3. `distance_transform` — taper the shoulders away from the raised area.
+
+**Material note:** Use only laser-grade rubber (marketed as stamp rubber). Standard rubber produces toxic fumes.
+
+### Running the Epilog PrintAPI CLI and Sending to a Machine
+
+*epilog · PrintAPI* · https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+How to use the Epilog PrintAPI runner CLI to generate a .prn file and optionally send it directly to the machine over the network.
+
+## Running the Epilog PrintAPI CLI
+
+The runner is Epilog's own binary — download it yourself from their GitHub:
+https://github.com/EpilogLaserCorp/epilog-print-api-release
+
+This pack generates the command you need to run; it never executes it for you.
+
+### Native Binary
+
+```sh
+epilog-print-api-runner \
+  --machine edge12 \
+  --svg artwork.svg \
+  --settings settings.json
+```
+
+This generates a `.prn` file in the current directory.
+
+**Optional flags:**
+- `--ip-addr <IP>` — after generating, send the `.prn` file directly to the machine via raw TCP. Epilog's firmware listens on a fixed internal port (not specified by the user).
+- `--json-output` — emit a JSON summary of the generated job (useful for debugging).
+- `--output-file <path>` — specify where to write the `.prn` file.
+
+### WASI Form (WASM runner)
+
+Epilog also ships a WASI Preview 1 WASM build. Run it with `wasmtime`:
+
+```sh
+wasmtime \
+  --dir=. \
+  --wasi inherit-network=true \
+  epilog_print_api_runner.wasi.wasm \
+  --machine edge12 \
+  --svg artwork.svg \
+  --settings settings.json
+```
+
+`--dir=.` grants filesystem access to the current directory (required to read SVG/JSON and write the .prn). `inherit-network=true` is required if you are using `--ip-addr` to send to the machine.
+
+**Note:** The WASM build uses WASI Preview 1 and requires filesystem + network access. It cannot run in serverless environments like Cloudflare Workers.
+
+### Sending to the Machine
+
+Use `--ip-addr <machine-ip>` to send the generated `.prn` file directly to your Epilog machine over the local network. The machine's IP address is configured via the front panel or DHCP — check your machine's network settings. The transmitter uses raw TCP; the port is fixed internally by Epilog's firmware and is not a user-configurable parameter.
+
+### Workflow Summary
+
+1. Design your artwork in any vector tool.
+2. Export as SVG (with colour-coded layers: red=cut, blue=score, black=engrave).
+3. Use `epilog_build_settings` to generate a validated settings JSON.
+4. Run the CLI: `epilog-print-api-runner --machine <id> --svg <file> --settings <file>`.
+5. Optionally add `--ip-addr <machine-ip>` to send immediately.
+
+### Epilog Software Suite: Traditional Driver-Based Printing
+
+*epilog · Epilog Software Suite* · https://www.epiloglaser.com/tech-support/drivers-software.htm
+
+The traditional way to drive Epilog machines via the print driver — an alternative to the PrintAPI for existing workflows.
+
+## Epilog Software Suite (Traditional Workflow)
+
+Before the PrintAPI, Epilog machines were driven via a proprietary print driver included in the Epilog Software Suite. This installs a virtual printer on Windows that intercepts print jobs and converts them to `.prn` files.
+
+**Supported on:** Windows only (the print driver is Windows-specific).
+
+### Differences from PrintAPI
+
+| Feature | PrintAPI | Software Suite |
+|---|---|---|
+| OS support | Cross-platform (binary or WASM) | Windows only |
+| Script automation | Yes | No |
+| Source format | SVG | Any printable document |
+| Settings | JSON file | Driver dialog UI |
+| This pack supports | Yes | Reference only |
+
+This pack's `epilog_build_settings` and `epilog_design_to_svg` tools are specifically for the **PrintAPI** workflow. For the Software Suite, configure settings through the driver dialog in your design software.
+
+### When to Use Each
+
+- **PrintAPI**: automation, scripting, CI/CD, MCP tool integration, cross-platform.
+- **Software Suite**: ad-hoc jobs from design software (Inkscape, Illustrator, CorelDRAW) on Windows.
+
+### Glowforge: what automation is and is not possible
+
+*knowledge · Glowforge App*
+
+Explains the cloud-only architecture and why no local file generation or job submission is possible.
+
+## Glowforge and automation
+
+### Architecture
+
+Every Glowforge machine (Aura, Basic, Plus, Pro, Spark) operates exclusively through Glowforge's cloud infrastructure. The workflow is: browser app → Glowforge cloud servers → WebSocket → machine. Your computer never talks to the machine directly, even on a local network.
+
+This is a deliberate product decision, not a limitation we can work around.
+
+### What we cannot do
+
+- **Generate a Glowforge job file.** Glowforge does not publish a project file format. There is no `.glowforge` or similar local file that their app reads from disk.
+- **Submit a job.** There is no official API as of 2026. The cloud endpoints are not documented for third-party use.
+- **Control the machine.** Start, stop, positioning, and focus are all handled by the cloud app.
+
+### Prior art: unofficial emulator
+
+`ScottW514/gfutilities` is a machine-side emulator used for protocol research. It is explicitly labelled 'may break without warning' and is not intended for production use against a real machine. We do not encourage or support using unofficial emulators against a production Glowforge.
+
+### What we CAN help with
+
+- **Material guidance:** use `recommend_settings` or `knowledge_platform_capabilities` to get cross-platform material sanity checks.
+- **Safety:** use `check_material_safety` to screen materials before putting them in any laser.
+- **Specs:** machine work areas, power ratings, and feature comparisons.
+- **Workflow advice:** if you are deciding between Glowforge and a more open platform, see the guide 'Choosing a laser: cloud-locked vs open control'.
+
+### What to do for a Glowforge job
+
+1. Upload your SVG or bitmap artwork to the Glowforge web app (app.glowforge.com).
+2. Use Proofgrade materials where possible — the QR codes auto-select proven settings.
+3. For non-Proofgrade materials, the community settings database at settings.glowforge.com (unofficial) is the best resource.
+4. Run a small test cut before committing to a full job.
+
+### Trotec Ruby REST API: how to get started
+
+*knowledge · Ruby* · https://www.troteclaser.com/en/resources/blog/laser-software-automation-how-ruby-takes-you-from-manual-to-api
+
+Ruby 2.9+ has a genuine sanctioned REST API. This guide explains PATs, Swagger docs, JobManager folder-watch, and what our pack does not yet implement.
+
+## Trotec Ruby REST API
+
+### What Ruby offers
+
+Ruby is Trotec's current laser management software, replacing legacy JobControl. Ruby 2.9 (July 2024) introduced a **genuine, vendor-sanctioned REST API** with full Swagger/OpenAPI documentation. This is one of the few laser vendors with a real, supported API.
+
+Capabilities of the Ruby REST API:
+- Job creation from ERP/MES systems
+- Real-time machine status and progress monitoring
+- Multi-machine routing and load balancing
+- Node-RED integration for low-code automation
+- Traceability and job logging
+- Personal Access Token (PAT) authentication over HTTPS
+
+### How to get a PAT
+
+1. Open Ruby software on a machine running Ruby 2.9 or later (v2.10 November 2024, v2.11 July 2025 are current as of mid-2026).
+2. Navigate to **Settings → User Management → Personal Access Tokens**.
+3. Create a token with the scopes your integration needs (job create, status read, etc.).
+4. Store the token securely — it is shown once.
+5. Use the token as a Bearer token in the `Authorization` header: `Authorization: Bearer <your-token>`.
+
+### Swagger/OpenAPI docs
+
+The Swagger UI is served locally by Ruby on port 8080 (or your configured port). Navigate to `http://<ruby-host>:8080/swagger` in a browser. You can also download the OpenAPI spec for client generation.
+
+Trotec's help centre: https://www.troteclaser.com/en-us/helpcenter/software/ruby/ruby-2-9
+
+### JobManager folder-watch (no-code alternative)
+
+If you do not need programmatic job creation, Ruby JobManager supports **folder-watch automation**: you drop a file (`.rld` format, RDWorks-compatible) into a monitored folder, and a pre-configured Ruby profile is applied automatically. This is the simplest automation path and requires no API calls.
+
+### Project format: .rld
+
+Trotec uses `.rld` files (compatible with RDWorks). The laser controller is a proprietary Trotec DSP — **LightBurn cannot drive Trotec machines.** Design in CorelDRAW, Illustrator, or the Ruby design module and export to `.rld`.
+
+### What this pack does not yet do
+
+This knowledge pack does not implement a Trotec API client. Implementing the full REST API client is the top roadmap item. Until then:
+- Use the Swagger UI to explore and test the API manually.
+- Use the folder-watch JobManager path for straightforward automation.
+- Contact Trotec's integration team for ERP/MES project assistance.
+
+### ULS: print-driver workflow and the hardware automation interface
+
+*knowledge · UCP* · https://www.ulsinc.com
+
+ULS machines receive jobs as print output. Their 'Automation Interface' is hardware I/O signals, not a software API.
+
+## Universal Laser Systems: UCP and automation
+
+### Print-driver workflow
+
+All ULS desktop and professional machines (VLS, PLS, ILS series) receive jobs through a **print driver**. The workflow is:
+
+1. Design in CorelDRAW, Adobe Illustrator, AutoCAD, or any print-capable application.
+2. Set laser parameters (power, speed, PPI) using colour mapping in the design software.
+3. Print to the ULS driver, which queues the job in **UCP (Universal Control Panel)**.
+4. Operate the machine from UCP: positioning, focus, and job start.
+
+For the ULTRA X series, **LSM (Laser System Manager)** replaces UCP but the same print-driver model applies.
+
+### What 'Automation Interface' actually means
+
+ULS documents an 'Automation Interface' — but this is **hardware I/O signals**, not a software API:
+
+- **Start:** pulse signal to begin a queued job (for conveyor/PLC integration)
+- **Stop/Abort:** pulse signal to halt a running job
+- **Fault:** output signal indicating machine fault
+- **Done:** output signal when a job completes
+
+This is suitable for integrating a ULS machine into a production line with a PLC or conveyor system. It is not a network API and cannot be used to submit job content programmatically.
+
+### No public SDK
+
+ULS has no published SDK, no documented network protocol, and no REST or SOAP API for job submission. The proprietary DSP controller is not compatible with LightBurn.
+
+### What we can help with
+
+- Machine specs and work areas for VLS/PLS/ILS models.
+- Material guidance for 40-75W CO2 platforms.
+- Safety screening for materials before they go into any ULS machine.
+
+For integration questions, contact ULS directly at ulsinc.com.
+
+### Kern: KCAM and the CorelDRAW PDF export path
+
+*knowledge · KCAM* · https://www.kernlaser.com
+
+Kern uses their proprietary KCAM software. The documented design path is CorelDRAW → KCAM PDF Exporter macro → KCAM.
+
+## Kern Laser Systems: KCAM
+
+### About Kern
+
+Kern Laser Systems is a US industrial laser manufacturer based in Wadena, Minnesota, operating since 1982. They build large-format CO2 (HSE, OptiFlex) and fiber (FiberCUT, Micro) machines for industrial applications.
+
+### KCAM software
+
+KCAM is Kern's proprietary, in-house laser control software. It accepts the following file formats:
+
+- **DXF** — AutoCAD drawing exchange format
+- **PDF** — via the CorelDRAW macro path (see below)
+- **NC/G-code** — for path-level control
+- **PLT** — HPGL plotter format
+- **TIF** — bitmap for raster engraving
+
+### The CorelDRAW → KCAM path
+
+Kern's documented design workflow for vector work is:
+
+1. Design in **CorelDRAW**.
+2. Install the **Kern PDF Exporter macro** (provided by Kern).
+3. Run the macro to export a KCAM-compatible PDF with embedded laser parameters.
+4. Open in KCAM and run the job.
+
+This is the primary documented path. AutoCAD DXF export is the alternative for technical drawings.
+
+### Hardware I/O for PLC
+
+Like ULS, Kern machines support hardware I/O signals (Start, Stop, Fault, Done — pulsed) for PLC and conveyor handshaking. This is a machine-level electrical interface, not a software API.
+
+### No public SDK
+
+Kern has no public SDK or network API. Custom software integrations are available as made-to-order engineering services. Contact Kern directly for production-line integration projects.
+
+### What we can help with
+
+- Machine specs and capabilities for HSE, OptiFlex, FiberCUT series.
+- Material guidance for industrial CO2 and fiber applications.
+- Safety screening for materials (especially important for industrial applications where novel materials are common).
+
+### If your machine runs LightBurn, use the LightBurn pack
+
+*knowledge · LightBurn* · https://lightburnsoftware.com
+
+A routing guide: which brands are LightBurn-driven and should use the LightBurn pack, and the critical stock-M2-Nano exception.
+
+## Use the LightBurn pack for LightBurn-driven machines
+
+If your laser machine is driven by **LightBurn** software, the **LightBurn vendor pack** (not this knowledge pack) generates real `.lbrn2` project files, material settings, and test grids that actually work with your machine.
+
+### Brands fully driven by LightBurn
+
+All of the following are GRBL-based and fully supported by LightBurn. Use `lightburn_create_lbrn` and related tools:
+
+| Brand | Representative models | Controller |
+|---|---|---|
+| Ortur | Laser Master 2, Laser Master 3 | GRBL |
+| Atomstack | A5, X7, S10 | GRBL |
+| Sculpfun | S9, S30 | GRBL |
+| Creality Falcon | Falcon2 22W, Falcon2 40W | GRBL / GRBL-M3 |
+| Longer | Ray5 | GRBL |
+| TwoTrees | TS2 | GRBL (115200 baud) |
+| xTool D1/D1 Pro | (also xTool pack available) | GRBL |
+| Snapmaker (laser module) | Artisan, 2.0 | LightBurn compatible |
+
+### WeCreat Vision: LightBurn with conditions
+
+The WeCreat Vision uses a proprietary GRBL variant. LightBurn works, but **only via USB** (not network), and requires:
+- MakeIt app version 2.0.0 or later
+- Machine firmware ≥ 2.0.19.005
+- LightBurn ≥ 1.6.00
+
+If these requirements are met, use the LightBurn pack.
+
+### K40 / M2-Nano: critical exception
+
+**LightBurn does NOT support the stock M2-Nano (Lihuiyu) board.** The K40 family of budget CO2 lasers uses the Lhymicro-GL protocol, not G-code, and LightBurn has never supported it.
+
+Your options for a stock K40:
+- **K40 Whisperer** (https://www.scorchworks.com/K40whisperer/) — free, purpose-built for M2-Nano
+- **meerk40t** (https://github.com/meerk40t/meerk40t) — feature-rich open source alternative
+- **Board swap** — replace the M2-Nano with a GRBL board (e.g. Cohesion3D, MeerK40t board) or a Ruida DSP, then use LightBurn normally
+
+### Platforms LightBurn does NOT drive
+
+- Glowforge (cloud-only)
+- Trotec (proprietary DSP, Ruby software)
+- Universal Laser Systems (print-driver, proprietary DSP)
+- Kern (KCAM, proprietary)
+- xTool S1/P-series (use xTool pack for XCS format)
+- Epilog (use Epilog pack)
+
+For those platforms, this knowledge pack provides specs and guidance.
+
+### Snapmaker: Luban is open source, and the unofficial machine HTTP API
+
+*knowledge · Luban* · https://github.com/Snapmaker/Luban
+
+Snapmaker's Luban software is open source. A community-documented HTTP API exists on the machine but is unofficial and firmware-dependent.
+
+## Snapmaker: Luban and the machine HTTP API
+
+### Luban: open-source software
+
+Snapmaker's companion software **Luban** is open source and available on GitHub: https://github.com/Snapmaker/Luban. This means you can read the source, build it, and understand how it communicates with the machine — which is the basis for the community-documented API below.
+
+### Unofficial machine HTTP API
+
+Snapmaker machines (2.0, Artisan, Ray) expose an HTTP API on the local network. This API is **not officially documented or supported by Snapmaker** — it is community-reverse-engineered from the Luban source code and may change between firmware versions.
+
+Known endpoints (treat as unofficial and firmware-dependent):
+
+```
+POST /api/v1/connect
+  Body: { token: '<your-token>' } or empty for initial connection
+  Response: { token: '...' }   # save this for subsequent requests
+
+POST /api/v1/upload
+  Content-Type: multipart/form-data
+  Field: file=<.gcode or toolpath file>
+  Response: { err: 0, text: 'success' }
+
+GET /api/v1/status
+  Response: { status: 'IDLE' | 'RUNNING' | ... , x: ..., y: ..., z: ... }
+
+POST /api/v1/execute_code
+  Body: { code: '<gcode-string>' }
+  Response: { err: 0 }
+```
+
+### Important caveats
+
+- The API token is per-session; you must `POST /api/v1/connect` first.
+- Endpoint paths and response shapes vary by firmware version. Test with your actual firmware before building a production workflow.
+- Snapmaker support does not cover community API usage.
+- The laser module on Snapmaker machines is also LightBurn-compatible (for GRBL-compatible firmware builds).
+
+### What this pack does not implement
+
+This knowledge pack does not implement a Snapmaker HTTP client. The API is too unstable and unofficial to ship as a supported tool. Use Luban for reliable workflow, or use LightBurn for the laser module.
+
+### Choosing a laser: cloud-locked vs open control
+
+*knowledge · general*
+
+An honest buyer-side comparison of what you trade away with a cloud-dependent laser platform versus an open one.
+
+## Cloud-locked vs open control: what you give up
+
+This is not a brand endorsement either way — different users have different priorities. Here is an honest comparison.
+
+### Cloud-locked platforms (e.g. Glowforge)
+
+**Advantages:**
+- Polished, beginner-friendly interface — camera-assisted placement, no CAM knowledge needed
+- Proofgrade materials with auto-settings remove a major source of frustration
+- Updates are automatic and hands-off
+- The machine requires minimal setup
+
+**What you give up:**
+- **Internet dependency.** If Glowforge's cloud is down, the machine does not work. This has happened.
+- **No offline use.** You cannot use the machine without an internet connection.
+- **No local files.** Your designs live in Glowforge's cloud. You cannot export a project file to run on a different machine or store locally in a portable format.
+- **No third-party software.** LightBurn, RDWorks, and other laser CAM tools do not work.
+- **No API.** You cannot integrate the machine into a production workflow, ERP, or custom toolchain.
+- **Vendor dependency.** If the company shuts down the cloud service, the machine becomes inoperable.
+
+### Open-controller platforms (GRBL, Ruida, LightBurn-driven)
+
+**Advantages:**
+- Works offline
+- LightBurn is a powerful, well-supported CAM tool with a large community
+- Multiple software options (LightBurn, LaserGRBL, K40 Whisperer, RDWorks)
+- Portable file formats (.lbrn2, .rd, DXF, SVG)
+- Automation possible via file generation and LightBurn UDP bridge
+- Not dependent on any vendor's cloud service
+
+**What you give up:**
+- More setup and learning curve
+- No camera-assisted placement unless you configure it
+- Material settings are your responsibility (not auto-applied)
+
+### Industrial proprietary (Trotec, ULS, Kern)
+
+These platforms are cloud-free but still proprietary. They offer:
+- Professional-grade build quality and throughput
+- In some cases (Trotec Ruby 2.9+) a real sanctioned API
+- But no LightBurn compatibility and no open file format
+
+### Summary recommendation
+
+For hobbyist/maker use without integration needs: GRBL-based machines with LightBurn give the most flexibility.
+
+For production/industrial use with automation needs: Trotec (Ruby API) or a GRBL/Ruida machine with LightBurn's network tools.
+
+For absolute beginner experience at the cost of lock-in: Glowforge. Understand the trade-offs before purchasing.
+
+### Diode vs CO2 vs fiber: what each can actually process
+
+*knowledge · general*
+
+The single most common beginner confusion: which laser type processes which materials, and why.
+
+## Diode vs CO2 vs fiber: what each laser type can do
+
+This is the most common source of confusion for new laser owners. The laser type determines which materials work — not power alone.
+
+### Diode lasers (e.g. Ortur, Atomstack, Sculpfun, xTool D1)
+
+**Wavelength:** ~450nm (blue-violet)
+
+**Good at:**
+- Engraving and cutting wood, plywood, MDF
+- Engraving leather (vegetable-tanned only)
+- Engraving anodized aluminium
+- Engraving painted/coated surfaces
+- Cutting thin paper, cardboard, fabric
+- Cutting dark acrylics (blue diode is absorbed by darker colours)
+
+**Poor at:**
+- Cutting acrylic — blue light passes through clear/light acrylic instead of being absorbed; results are slow and poor-quality
+- Anything reflective (bare metals) — risk of reflection damage
+- Cutting thick materials efficiently
+
+**Cannot do:**
+- Mark bare metal (needs marking spray or fiber/MOPA source)
+- Cut polycarbonate, PVC (never laser these regardless)
+
+### CO2 lasers (e.g. Glowforge, K40, Trotec Speedy, ULS VLS)
+
+**Wavelength:** 10.6µm (or 9.3µm for some ULS cartridges)
+
+**Good at:**
+- Cutting and engraving wood, plywood, MDF
+- Cutting and engraving acrylic (both clear and coloured) — CO2 is strongly absorbed by acrylic, giving clean flame-polished edges
+- Engraving glass (surface only)
+- Cutting leather
+- Cutting fabric and textiles
+- Engraving stone, ceramic, tile
+- Cutting paper, cardboard
+
+**Cannot do:**
+- Cut or engrave bare metal (CO2 reflects off polished metal)
+- High-speed metal marking without a fiber/MOPA source
+
+**Can mark metal with:** black spray marking compound (Cermark, Brilliance, or cheap spray paint — burn off paint layer and the residue marks)
+
+### Fiber lasers (e.g. xTool F1, Trotec Q-series, Kern FiberCUT)
+
+**Wavelength:** ~1064nm
+
+**Good at:**
+- Marking and engraving bare metal (steel, aluminium, brass, titanium)
+- Cutting metal sheet (high-power fiber, e.g. Kern FiberCUT 500W+)
+- Marking coated metals, anodized surfaces
+- Marking hard plastics (some)
+- Engraving stone
+
+**Poor at:**
+- Wood — fiber is poorly absorbed by organic material; results are slow and often disappointing
+- Most plastics — transparency to 1064nm means little absorption
+- Acrylic — same absorption problem as wood
+
+### MOPA fiber (e.g. xTool F1 Ultra)
+
+MOPA (Master Oscillator Power Amplifier) is a fiber variant with adjustable pulse width. This adds:
+- Colour marking on stainless steel (by varying pulse width and frequency)
+- Better control over heat input for sensitive materials
+- Still a fiber laser — same material applicability
+
+### Summary table
+
+| Material | Diode | CO2 | Fiber |
+|---|---|---|---|
+| Wood / plywood | Good | Excellent | Poor |
+| Acrylic (clear) | Poor | Excellent | Poor |
+| Leather | Good | Good | Poor |
+| Bare metal marking | No | No (with spray) | Excellent |
+| Metal cutting | No | No | High-power only |
+| Glass engraving | Limited | Good | Limited |
+| Paper / fabric | Good | Good | Poor |
+| Anodized aluminium | Good | Good | Excellent |
+
+
+## Troubleshooting
+
+### Laser is not cutting all the way through the material
+
+*xtool*
+
+**Causes:**
+- Power too low
+- Speed too high
+- Insufficient passes
+- Incorrect focus height
+- Material is thicker or denser than the current settings assume
+
+**Fixes:**
+- Run a small test cut on scrap before committing to the full job
+- Re-check focus distance for the actual material thickness
+- Increase power and/or reduce speed
+- Add an additional pass
+
+Source: https://support.xtool.com/article/825
+
+### Engraving comes out too light / faint
+
+*xtool*
+
+**Causes:**
+- Power too low for the material
+- Speed too high
+- Focus slightly off
+- On bitmap engraves, Dot Duration set too short on fiber/IR jobs
+
+**Fixes:**
+- Run a Material Test Array to dial in optimal values rather than guessing
+- Re-focus
+- Increase power percentage and decrease speed
+- For bitmap/fiber jobs, increase Dot Duration (recommended above 100µs)
+
+Source: https://support.xtool.com/article/789
+
+### Engraving is too dark, scorched, or shows excessive charring
+
+*xtool*
+
+**Causes:**
+- Power too high or speed too low for the material
+- Too many passes
+- Material carbonizes/burns at the current energy density (especially MDF and some plywoods)
+
+**Fixes:**
+- Reduce power and/or increase speed
+- Reduce pass count
+- For MDF specifically, favor a higher-speed, multi-pass approach over a single very-slow, high-power pass to reduce charring
+
+Source: https://support.xtool.com/article/2468
+
+### Focus issues — engraving/cutting is blurry, inconsistent, or the cut fails only in parts of the design
+
+*xtool*
+
+**Causes:**
+- Manual focus tool not used correctly
+- Material surface is not flat/level
+- Auto-focus (on supported machines) failed to register true material height (e.g., on reflective, transparent, or unusually textured material)
+
+**Fixes:**
+- Re-level the material and re-run focus
+- For manual-focus machines, use the physical focus tool/gauge exactly per the material's actual thickness at the point being processed
+- For auto-focus machines, retry the auto-focus routine or fall back to manual focus if auto-focus repeatedly fails on a difficult material
+
+### Machine will not connect over USB
+
+*xtool*
+
+**Causes:**
+- Faulty/incompatible USB cable
+- Driver not installed
+- Wrong USB port
+- The software wasn't fully closed/reopened after a previous failed connection attempt
+
+**Fixes:**
+- Use the cable that shipped with the machine (or a verified data-capable replacement, not a charge-only cable)
+- Try a different USB port (avoid unpowered hubs)
+- Reinstall/update USB drivers if prompted
+- Fully quit and relaunch XCS/Studio
+- Power-cycle the machine
+
+### Machine will not connect over Wi-Fi
+
+*xtool*
+
+**Causes:**
+- Machine and controlling device are on different Wi-Fi networks/bands (many xTool machines only support 2.4GHz, not 5GHz)
+- Incorrect Wi-Fi password entered during setup
+- Router firewall/AP isolation blocking local device discovery
+
+**Fixes:**
+- Confirm the router network being joined is 2.4GHz (create a dedicated 2.4GHz SSID if the router only broadcasts a combined/5GHz-preferred network)
+- Re-run the in-app Wi-Fi setup wizard and re-enter the password carefully
+- Temporarily disable AP/client isolation on the router if enabled
+- Ensure the controlling device is on the same network/subnet as the machine
+
+### Fire, flare-ups, or flame during processing
+
+*xtool*
+
+**Causes:**
+- Excess power/too-slow speed causing sustained combustion rather than clean ablation
+- Processing a prohibited/flammable material
+- Processing material thicker than the machine's safe rated maximum (e.g., P2 plywood over 12mm)
+- Leaving the machine unattended while it smolders after a job
+
+**Fixes:**
+- Immediately stop the job
+- If flame is visible, use an appropriate fire extinguisher (do not use water on an electrical/laser fire) or smother small flare-ups
+- Never leave a running laser unattended
+- Never exceed official maximum-thickness guidance for a given material/machine
+- Reduce power/increase speed for future runs of the same material
+- Ensure ventilation/air assist is functioning to blow combustion byproducts away from the cut kerf
+
+Source: https://support.xtool.com/article/825
+
+### Misalignment between the design preview/frame and the actual cut/engrave position
+
+*xtool*
+
+**Causes:**
+- Camera calibration drift (on camera-equipped machines like S1)
+- Material moved after framing but before processing
+- Material is not perfectly flat/seated in the work area
+
+**Fixes:**
+- Avoid touching/shifting material between framing and processing
+- Re-frame immediately before processing rather than relying on an earlier frame
+- Use a honeycomb panel, riser base, or magnets/pins to secure material flat and stationary
+- Re-run camera calibration per the machine's calibration routine if using camera-assisted positioning
+
+### Material scorching / burn marks around the edges of a cut or engrave
+
+*xtool*
+
+**Causes:**
+- Excess power
+- Insufficient air assist
+- Residual heat buildup from slow speed/multiple passes without adequate cooling between passes
+
+**Fixes:**
+- Verify air assist is enabled and the nozzle/airflow path is clear
+- Reduce power and/or increase speed
+- On multi-pass jobs, allow brief cooling if scorching is severe
+- For wood specifically, masking tape (blue painter's tape) over the surface can reduce visible edge scorching on engraves
+
+Source: https://support.xtool.com/article/825
+
+### Software freezes, crashes, or becomes unresponsive during a job
+
+*xtool*
+
+**Causes:**
+- Outdated software version
+- Corrupted project file
+- Insufficient system resources (very large bitmap images)
+- A USB/Wi-Fi communication drop mid-job that the UI doesn't recover from gracefully
+
+**Fixes:**
+- Save work frequently as separate project files to avoid losing progress to a crash
+- Update to the latest XCS or Studio version
+- Reduce imported image resolution/file size where possible
+- Restart the software and machine before retrying
+
+### Machine detects an error code and halts (e.g., lid open, protection triggered)
+
+*xtool*
+
+**Causes:**
+- Safety interlock triggered (lid/cover opened mid-job on enclosed machines like S1)
+- A specific protection error code such as S1's fire-risk M53 F5 (small design area + high power + low speed)
+
+**Fixes:**
+- Close the lid/cover fully and resume/restart the job
+- If a specific error code appears, look it up in the machine's error-code reference article and follow the documented remedy
+- For M53 F5 specifically: reduce power, increase speed, or enlarge the design's bounding area to fall outside the risk threshold
+
+Source: https://support.xtool.com/article/1481
+
+### Colors/vector layers imported from a design file are misassigned to the wrong processing type
+
+*xtool*
+
+**Causes:**
+- The design file's original color-to-layer mapping doesn't match the software's expected color convention (each distinct stroke/fill color typically maps to a separate processing layer)
+
+**Fixes:**
+- Before import, standardize distinct colors in the source vector file for each intended processing type (e.g., red stroke = cut, blue stroke = score, black fill = engrave)
+- After import, manually reassign any mismapped layer's processing type in the software's layer panel
+
+### Bitmap/photo engrave looks banded, streaky, or has visible line artifacts
+
+*xtool*
+
+**Causes:**
+- DPI too low for the level of detail attempted
+- Wrong bitmap mode selected for the laser type in use (e.g., using plain grayscale mode on a fiber/IR job instead of Jarvis)
+- Bi-directional scanning introducing slight registration offset on a particular machine/material combination
+
+**Fixes:**
+- Use the bitmap mode recommended for the laser type (Jarvis for infrared/fiber, grayscale for blue diode)
+- Increase DPI for finer detail
+- Switch to uni-directional scanning if banding persists
+
+Source: https://support.xtool.com/article/789
+
+### Cutting/engraving works fine on one material but fails or looks wrong on a visually similar one
+
+*xtool*
+
+**Causes:**
+- Materials that look alike (e.g., cast vs. extruded acrylic, or different plywood species/adhesive types) can have very different laser absorption properties
+- Settings tuned for one will not transfer directly to the other
+
+**Fixes:**
+- Always run a Material Test Array or small scrap test when switching to a new/different material batch, even if it looks similar to a previously-used one
+- Consult the Material Settings Library for the specific material sub-type rather than assuming a generic category setting will work
+
+Source: https://support.xtool.com/article/555
+
+### Machine won't power on, or powers on but the laser module doesn't fire at all
+
+*xtool*
+
+**Causes:**
+- Power supply/adapter fault
+- Safety interlock not satisfied (lid open, key-lock switch off on machines that have one)
+- The laser module itself is disconnected/faulty
+
+**Fixes:**
+- Confirm the power adapter is fully seated and the outlet is live
+- Ensure all lid/cover interlocks are closed and any physical key-switch is in the "on"/unlocked position
+- Check the laser module's cable connection for damage or looseness
+- If the module still doesn't fire after these checks, contact xTool support for a possible hardware fault
+
+### LightBurn shows 'Waiting for connection' or 'Device not found' / COM port error
+
+*lightburn*
+
+**Causes:**
+- Wrong COM port selected in LightBurn device settings
+- USB driver not installed (CH340 is common on GRBL machines; GD32 on some Atomstack/Sculpfun)
+- Laser controller power is off
+- USB cable is data-only (charging cable with no data lines)
+- Another program (LaserGRBL, Arduino IDE) has the COM port open
+- On Ruida via Ethernet: firewall blocking the port, or wrong IP address
+
+**Fixes:**
+- Check Device Manager (Windows) or /dev/tty* (macOS/Linux) for the COM port after plugging in the USB cable
+- Install the CH340 driver from https://www.wch-ic.com/downloads/CH341SER_EXE.html for GRBL machines
+- Ensure the machine is powered on before launching LightBurn
+- Try a different USB cable — many cables are charge-only
+- Close any other software that may have claimed the serial port
+- For Ruida Ethernet: ping the machine's IP and ensure LightBurn shows the correct IP in device settings
+
+### Laser job runs off the edge of the material, cuts in wrong corner, or output is mirrored
+
+*lightburn*
+
+**Causes:**
+- Origin / home position in LightBurn device settings does not match the machine's physical home corner
+- MirrorX or MirrorY setting is wrong for the machine
+- Start position in the Laser panel (Current Position / User Origin / Absolute Coords) set incorrectly
+- Work area dimensions wrong — job extends beyond the configured area
+
+**Fixes:**
+- Go to Edit > Device Settings and confirm the Origin corner matches where your machine physically homes. GRBL typically homes front-left; Ruida typically homes rear-left.
+- In the Laser panel, use 'Absolute Coords' to place shapes exactly on the LightBurn canvas. 'Current Position' uses the laser head's current location as origin.
+- Verify work area (X/Y mm) in Device Settings matches your machine's actual travel range
+- Frame the job (click Frame in the Laser panel) to preview the bounding box before cutting
+
+### Fill (Scan) layer produces no output — the laser moves but doesn't fire, or the layer is silently skipped
+
+*lightburn*
+
+**Causes:**
+- The shape assigned to the Scan layer has an open path — LightBurn silently drops open paths on fill layers
+- Power set to 0 or min/max power both 0
+- Speed too high for the controller to fire the laser
+- Shape is outside the work area
+
+**Fixes:**
+- Ensure all shapes on a Scan layer are closed paths. In LightBurn: Edit > Close Path, or check the shape in Node Edit mode.
+- Verify maxPower is not 0 in the Cut Settings editor
+- Reduce speed if the laser appears to move without firing (laser needs time to respond)
+- Use Preview (Alt+P) to check whether the fill is planned — if it shows no fill passes, the path is likely open
+
+### Engraving is too light, barely visible, or inconsistent across the material
+
+*lightburn*
+
+**Causes:**
+- Power too low for the material
+- Speed too high — head moves faster than the laser can impart energy
+- Focus height incorrect — beam out of focus reduces power density significantly
+- Tube aging (CO2) — an old tube loses power, requiring higher power settings
+- Air assist blowing too hard can cool the material and reduce engrave depth
+- Line interval (DPI) too coarse — gaps between lines visible
+
+**Fixes:**
+- Run a material test grid (LightBurn: Edit > Material Test) to find the optimal power/speed combination
+- Check and adjust the focal distance — re-run the focus test
+- Reduce speed or increase power in small increments and test on scrap
+- For CO2: test tube power with a Power meter if available; tubes typically degrade after 2000-4000 hours
+- Lower the DPI (increase interval) to ensure adjacent lines overlap slightly
+
+### Cut layer does not cut all the way through the material
+
+*lightburn*
+
+**Causes:**
+- Power too low or speed too high
+- Insufficient passes
+- Focus height wrong
+- Material thicker than expected or inconsistent (warped plywood)
+- Air assist not working — debris in the kerf re-ignites and fills the cut
+- Lens dirty — contaminated optics lose significant power
+
+**Fixes:**
+- Increase passes in the Cut Settings, or reduce speed and/or increase power
+- Verify focus: use the focus tool or ramp test to find the tightest focus point
+- Flatten warped sheet stock with clamps or a honeycomb hold-down
+- Check air assist is flowing and pointed at the cut point
+- Clean the focusing lens with appropriate lens tissue and isopropyl alcohol
+- Use a Power Meter to verify actual laser output if settings seem correct but it won't cut
+
+### K40 laser with M2-Nano / Lihuiyu controller is not listed / cannot connect in LightBurn
+
+*lightburn*
+
+**Causes:**
+- LightBurn does not support the Lihuiyu M2-Nano (stock K40) controller
+- The M2-Nano uses a proprietary protocol not implemented in LightBurn
+
+**Fixes:**
+- Use K40 Whisperer (free, open-source) for the stock M2-Nano board: https://www.scorchworks.com/K40whisperer/k40whisperer.html
+- To use LightBurn, replace the controller board: Mini Gerbil (GRBL, ~$60) or Cohesion3D LaserBoard (Smoothieware) are popular options
+- After a board swap, add the machine to LightBurn as GRBL or Smoothieware depending on the new board
+
+Source: https://docs.lightburnsoftware.com/latest/Guides/DeviceSetup/
+
+### LightBurn UDP automation returns '!' or '?' to commands
+
+*lightburn*
+
+**Causes:**
+- '!' — LightBurn is busy (laser job running), or the command failed (e.g. file not found for LOADFILE)
+- '?' — The command string is invalid or misspelled
+- UDP automation may not be enabled in LightBurn settings
+- LOADFILE path does not exist on the local machine running LightBurn
+- Reply socket not bound to port 19841 — LightBurn cannot send the reply back
+
+**Fixes:**
+- Enable UDP automation: Edit > Settings > File Settings > Enable UDP Automation
+- Wait for any running job to finish before sending LOADFILE or START — send STATUS first and check for OK
+- Verify the file path in LOADFILE/FORCELOAD is an absolute path on the machine running LightBurn
+- Check command spelling exactly — commands are case-sensitive (PING, not ping)
+- Ensure your listening script binds to UDP port 19841 before sending — LightBurn sends replies to the source port 19841
+- Check firewall rules are not blocking UDP ports 19840 and 19841 on localhost
+
+Source: https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/
+
+### LightBurn crashes when opening a programmatically generated .lbrn2 file
+
+*lightburn*
+
+**Causes:**
+- Known LightBurn bug: an XML comment (<!-- -->) placed before the <Thumbnail> element causes a crash on file open
+- Malformed VertList or PrimList encoding in Path shapes
+- Invalid or out-of-range CutSetting index (shape CutIndex referencing a non-existent layer)
+
+**Fixes:**
+- Move all XML comments to after the <Thumbnail> element, or remove them entirely
+- Verify VertList format: each vertex starts with 'V', one space between x and y, no space between y and control tokens
+- Verify PrimList format: concatenated 'L' or 'B' tokens, each followed by 'start space end' (e.g. L0 1L1 2)
+- Ensure every shape's CutIndex attribute matches an existing CutSetting index element
+- Open the .lbrn2 in a text editor and validate the XML is well-formed before reporting to LightBurn
+
+### Runner rejects settings with a schema validation error immediately on startup
+
+*epilog*
+
+**Causes:**
+- The settings JSON was built for a different generator than the one the runner expects for this machine.
+- For example, using a Processes-style settings object (with per-process `resolution`) against a Fusion-class machine, or omitting `firmware_version` on a Processes machine.
+
+**Fixes:**
+- Check which generator your machine uses: Processes (current Fusion Pro/Ascent/Edge/Maker/G100), G2, Fusion (original series), or Legacy (FiberMark/Zing/Helix/Mini/Ext).
+- Use `epilog_explain_generator` or `epilog_list_machines` to confirm the generator for your machine id.
+- Rebuild your settings JSON with `epilog_build_settings` — it automatically selects the correct generator and schema shape.
+- For Processes machines: ensure `firmware_version` is present at the top level.
+- For Fusion/Legacy machines: ensure `engrave_resolution` and `engrave_direction` are at the top level (not inside a process).
+- For Fusion machines additionally: ensure `vector_grid`, `vector_speed_half`, and `vector_power_comp` are present as top-level booleans.
+
+### Runner error: 'firmware_version is required' or similar missing-field error on current machines
+
+*epilog*
+
+**Causes:**
+- `firmware_version` is a required top-level field for the Processes generator.
+- It was omitted when the settings were written, or was included by mistake for a Legacy/Fusion/G2 machine (where it is not required).
+
+**Fixes:**
+- Add `"firmware_version": "<your-runner-version>"` to the top-level settings object.
+- Find the version number in the Epilog PrintAPI runner release notes or by running the runner with `--version`.
+- When using `epilog_build_settings`, pass `firmware_version` explicitly. If omitted, the tool defaults to '1.4.0' and warns you to correct it.
+
+### Runner rejects settings with an error about dithering incompatibility with the laser type
+
+*epilog*
+
+**Causes:**
+- `dithering: "grayscale_3d"` is only valid for CO2 laser engrave processes.
+- It was applied to a process where `laser_type` is `"fiber"`, which the runner explicitly rejects.
+
+**Fixes:**
+- Remove `laser_type: "fiber"` from the engrave process that uses `grayscale_3d` dithering.
+- If the job requires fiber for other processes, split the job: use a separate CO2 engrave process for the 3D engraving and a fiber process for marking.
+- On dual-source machines (pro24/32/36/48, fusion32_m2/40_m2), you can have both CO2 and fiber processes in the same job — just keep grayscale_3d on the CO2 process.
+
+### Job runs but nothing is engraved/cut — output is blank even though artwork is in the SVG
+
+*epilog*
+
+**Causes:**
+- The `color_filter` in the settings does not match the actual colours in the SVG.
+- Common mismatch: artwork uses uppercase hex (`#FF0000`) but filter specifies lowercase (`#ff0000`), or vice versa.
+- Artwork colours are slightly off: e.g., `#FE0000` instead of `#FF0000`.
+- The SVG uses named colours (`red`) instead of hex values.
+- Wrong filter type: using `all_filter` but the artwork has no content in the expected layer.
+
+**Fixes:**
+- Use `epilog_design_to_svg` to generate a colour-layered SVG — this guarantees the colours match the filter constants used by the settings builder.
+- If using your own SVG, open it in a vector editor and verify the exact hex value of each stroke/fill.
+- Use uppercase hex in the colour filter: `#FF0000`, `#0000FF`, `#000000`.
+- Temporarily switch to `all_filter` to verify the process is otherwise correct, then switch back to `color_filter`.
+- Use `--json-output` with the runner to see which elements matched each filter.
+
+### Settings rejected: 'engrave_process is not available on G2'
+
+*epilog*
+
+**Causes:**
+- The G2 galvo machine only supports `vector_process` and `hatch_process`. The `engrave_process` type is not implemented in the G2 generator.
+
+**Fixes:**
+- Replace `engrave_process` with `hatch_process` for filled/raster-style work on the G2.
+- Use `vector_process` for outline cutting/marking.
+- If you need raster engraving, consider using a different machine class (G100 or Fusion Pro).
+
+### Runner generates the .prn file but fails to send it to the machine with a network error
+
+*epilog*
+
+**Causes:**
+- The machine IP address is wrong or the machine is on a different network segment.
+- The machine's Ethernet port is not connected or the machine is off.
+- A firewall is blocking raw TCP connections to the machine.
+- The WASM runner was invoked without `--wasi inherit-network=true`.
+
+**Fixes:**
+- Verify the machine IP address on the machine's front panel display or your router's DHCP table.
+- Ensure your computer and the laser are on the same local network.
+- Disable VPN or ensure VPN allows LAN traffic to the machine's subnet.
+- If using the WASM runner, add `--wasi inherit-network=true` to the wasmtime command.
+- Alternatively, generate the .prn file without `--ip-addr` and send it manually via Epilog's Software Suite or the Epilog print driver.
+
+### Job runs but speed seems incorrect, or runner warns about firmware version for absolute speed strings
+
+*epilog*
+
+**Causes:**
+- Absolute speed strings (e.g., `"50mm/s"`) were introduced in PrintAPI v1.4.0 and have known bugs in some firmware versions.
+- The runner may silently misinterpret or reject absolute speed values on older firmware.
+
+**Fixes:**
+- Use integer percent values for speed (e.g., `50` meaning 50%) instead of absolute speed strings.
+- Update the machine firmware and runner to the latest version from Epilog's GitHub.
+- If you must use absolute speeds, verify the runner version matches your firmware version.
+- The `epilog_build_settings` tool warns when absolute speed strings are used in process inputs.
+
+### Runner schema error about autofocus type — expected boolean but got string (or vice versa)
+
+*epilog*
+
+**Causes:**
+- Autofocus type differs by generator: Processes uses an enum string (`"off"`, `"plunger"`, `"thickness"`); Fusion/Legacy/G2 use a boolean.
+- Settings built for one generator were applied to a machine that uses a different generator.
+
+**Fixes:**
+- For Processes machines: set `autofocus` to `"off"`, `"plunger"`, or `"thickness"`.
+- For Fusion/Legacy/G2 machines: set `autofocus` to `true` or `false`.
+- Use `epilog_build_settings` — it automatically coerces and warns when the wrong type is passed.
+
+### Glowforge shows 'Offline' or cannot be found in the app
+
+*knowledge*
+
+**Causes:**
+- WiFi password changed or network SSID changed
+- Machine not connected to 2.4GHz WiFi (Glowforge does not support 5GHz)
+- Router firewall blocking outbound WebSocket connections to Glowforge cloud
+- Glowforge cloud service outage
+
+**Fixes:**
+- Check Glowforge's status page: status.glowforge.com
+- Re-run the WiFi setup via the Glowforge app (hold the button for 10+ seconds to enter setup mode)
+- Ensure your router is broadcasting on 2.4GHz; Glowforge machines do not support 5GHz WiFi
+- Check your router firewall does not block outbound HTTPS/WSS on port 443
+- If Glowforge's cloud is down, wait — there is no offline mode
+
+Source: https://support.glowforge.com
+
+### Glowforge is stuck on 'Centering' or 'Focusing' at startup
+
+*knowledge*
+
+**Causes:**
+- Lid camera obstructed or dirty
+- Crumb tray not seated correctly
+- Material on the bed is blocking the head from reaching the home position
+- WiFi dropped mid-calibration
+- Firmware update in progress
+
+**Fixes:**
+- Remove all material from the bed and retry
+- Check the crumb tray is fully seated (the notch must click into place)
+- Clean the lid camera with a Zeiss lens wipe
+- Ensure WiFi is stable during startup — Glowforge calibrates via the cloud
+- Wait 5 minutes; a firmware update may be in progress
+- If it persists, check support.glowforge.com for known cloud issues
+
+Source: https://support.glowforge.com
+
+### Glowforge does not recognise the Proofgrade QR code
+
+*knowledge*
+
+**Causes:**
+- QR code is dirty, scratched, or covered by tape
+- QR code not in the camera's field of view (must be visible in the lid camera image)
+- Lid camera dirty
+- Non-Proofgrade material with a printed QR (Glowforge only reads genuine Proofgrade codes)
+
+**Fixes:**
+- Clean the QR code label and ensure it is face-up and unobstructed
+- Position the material so the QR code is in the camera view (upper-left area of the bed for most models)
+- Clean the lid camera with a Zeiss lens wipe
+- If the code is not recognised, set material settings manually in the app using the 'Use Uncertified Material' option
+
+Source: https://support.glowforge.com
+
+### Trotec Ruby REST API returns HTTP 401 Unauthorized
+
+*knowledge*
+
+**Causes:**
+- Personal Access Token (PAT) has expired or been revoked
+- PAT is being sent incorrectly — must be in Authorization header as Bearer token
+- Ruby version is below 2.9 and the REST API is not available
+- Connecting to the wrong host or port
+
+**Fixes:**
+- Verify your Ruby version is 2.9 or later (v2.10 Nov 2024, v2.11 Jul 2025); the REST API does not exist in older versions
+- Regenerate a PAT: open Ruby → Settings → User Management → Personal Access Tokens
+- Ensure the Authorization header is exactly: Authorization: Bearer <token>
+- Confirm you are connecting to the correct Ruby host and port (default 8080); check via the Ruby Swagger UI at http://<ruby-host>:8080/swagger
+- Check that PAT scopes include the operation you are attempting
+
+Source: https://www.troteclaser.com/en-us/helpcenter/software/ruby/ruby-2-9
+
+### ULS print job does not appear in UCP queue
+
+*knowledge*
+
+**Causes:**
+- ULS print driver not installed or wrong driver version for this machine
+- Printing to the wrong printer (a PDF printer or other driver instead of the ULS driver)
+- UCP is not running on the workstation
+- Job was sent to a network queue but machine is not connected
+
+**Fixes:**
+- Confirm the ULS driver is installed: check Windows Devices and Printers for the ULS printer entry
+- In your design software, select the ULS machine printer, not a PDF or other driver
+- Ensure UCP is open and running before printing
+- Check the USB or network connection between the workstation and the machine
+- Try a simple test print (a small rectangle) before a complex job
+
+Source: https://www.ulsinc.com/support
+
+### K40 with M2-Nano board not detected by LightBurn
+
+*knowledge*
+
+**Causes:**
+- LightBurn does not support the stock M2-Nano (Lihuiyu) board — this is by design, not a setup error
+- The K40 uses the Lhymicro-GL protocol which LightBurn has never supported
+
+**Fixes:**
+- Do not attempt to use LightBurn with a stock M2-Nano board — it will not work regardless of settings
+- For the stock board, use K40 Whisperer (https://www.scorchworks.com/K40whisperer/) or meerk40t (https://github.com/meerk40t/meerk40t)
+- To use LightBurn, you must replace the M2-Nano with a supported controller: a GRBL board (e.g. Cohesion3D LaserBoard, Arduino Nano + CNC shield) or a Ruida DSP
+- After a board swap, configure LightBurn to use the GRBL or Ruida device profile
+
+Source: https://github.com/meerk40t/meerk40t
+
+### WeCreat Vision fails to connect to LightBurn over network / WiFi
+
+*knowledge*
+
+**Causes:**
+- WeCreat Vision with LightBurn requires USB connection — network/WiFi mode is not supported in LightBurn
+- MakeIt app version below 2.0.0
+- Machine firmware below 2.0.19.005
+- LightBurn version below 1.6.00
+
+**Fixes:**
+- Connect via USB — LightBurn does not support WeCreat Vision over WiFi or network
+- Update MakeIt app to version 2.0.0 or later
+- Update machine firmware to 2.0.19.005 or later (via MakeIt app)
+- Update LightBurn to version 1.6.00 or later
+- In LightBurn, use the GRBL device profile and select the correct COM port for the USB connection
+
+### Snapmaker HTTP API file upload returns error or job does not run
+
+*knowledge*
+
+**Causes:**
+- Token not obtained first via POST /api/v1/connect
+- File format not accepted (must be .gcode or machine-compatible toolpath, not SVG or DXF)
+- Firmware version changed the API endpoint or response format
+- Machine is not in a ready state (currently printing, homing, etc.)
+
+**Fixes:**
+- Always call POST /api/v1/connect first and save the returned token
+- Include the token in subsequent requests
+- Upload only .gcode or toolpath files generated by Luban or LightBurn — not raw SVG or DXF
+- Check GET /api/v1/status to confirm the machine is IDLE before uploading
+- Verify API endpoints against the Luban source code for your firmware version: https://github.com/Snapmaker/Luban
+- Note: this API is unofficial and may change between firmware versions without notice
+
+Source: https://github.com/Snapmaker/Luban
+
+### Diode laser will not mark bare metal (steel, aluminium, brass)
+
+*knowledge*
+
+**Causes:**
+- Blue/violet diode light (450nm) is reflected by bare polished metal — it cannot be absorbed efficiently enough to mark
+- This is a fundamental physics limitation, not a settings problem
+
+**Fixes:**
+- Apply a metal marking spray before lasering: Cermark (professional), Brilliance (professional), or cheap black spray paint (burn it off and the residue marks — less permanent)
+- Matte-black spray paint: apply a thin coat, let dry, engrave at high power and low speed, wipe off the paint — the laser-fused residue marks the metal
+- For permanent, clean metal marking without sprays, you need a fiber or MOPA laser (e.g. xTool F1, Trotec Q-series)
+- Anodized aluminium is an exception — diode lasers mark anodized surfaces well by removing the dye layer
+
+### Glowforge app loads but machine will not start a job — Glowforge cloud outage
+
+*knowledge*
+
+**Causes:**
+- Glowforge cloud service is partially or fully down
+- Because all job orchestration flows through the cloud, even a partial outage prevents printing
+
+**Fixes:**
+- Check https://status.glowforge.com for live cloud status
+- Wait for Glowforge to restore service — there is no offline fallback
+- If you need a job urgently and the cloud is down, there is no workaround; the machine cannot operate without the cloud connection
+- This is a fundamental limitation of the cloud-only architecture; consider the guide 'Choosing a laser: cloud-locked vs open control' if this is a recurring concern
+
+Source: https://status.glowforge.com
+
+
+---
+
+# Laser safety — non-negotiable rules
+
+These apply to every machine from every manufacturer.
+
+## Never laser these materials
+| Material | Why |
+|---|---|
+| PVC, vinyl, "pleather"/leatherette | Releases chlorine gas — toxic to you, corrosive to the machine |
+| ABS | Melts; emits toxic fumes including cyanide compounds |
+| Polycarbonate / Lexan | Burns, yellows, fire hazard, does not cut cleanly |
+| PTFE / Teflon | Emits fluorine compounds including HF gas |
+| HDPE | Melts and catches fire |
+| Fiberglass | Glass particulate plus resin fumes |
+| Carbon fibre | Conductive dust and epoxy fumes |
+| Polystyrene / EPS foam | Ignites almost immediately |
+| Galvanized / zinc-plated metal | Zinc fume fever |
+| Chrome-plated metal | Can release hexavalent chromium (carcinogen) |
+
+If a user asks for settings for any of these, refuse and explain. Do not offer
+to "find settings with a test grid" — the answer is not settings, it is a
+different material or a different process.
+
+## Always
+- Test on scrap of the same material and thickness before the real job.
+- Run extraction/ventilation; vent outside where possible.
+- Never leave a running laser unattended. Fire extinguisher within reach.
+- Use eye protection rated for your laser's wavelength.
+- Confirm focus and, on CO2 machines, air assist before starting.
+- Watch the first pass of any new material closely.
+
+## Settings are starting points
+Published settings vary with laser wear, lens condition, ambient temperature,
+material batch, and moisture content. Every number this server returns carries a
+confidence level and provenance for that reason. Treat them as a place to start,
+never as a guarantee.

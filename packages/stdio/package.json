@@ -1,0 +1,21 @@
+{
+  "name": "laser-mcp",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Unofficial MCP server for laser cutters and engravers (xTool, LightBurn, Epilog and more). Machine specs, material settings with provenance, safety rules, and native project-file generation.",
+  "license": "MIT",
+  "bin": { "laser-mcp": "dist/index.js" },
+  "files": ["dist"],
+  "keywords": ["laser","laser-cutter","laser-engraver","mcp","model-context-protocol","xtool","lightburn","epilog","stdio"],
+  "scripts": { "build": "tsup", "start": "tsx src/index.ts", "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@laser-mcp/kernel": "workspace:*",
+    "@laser-mcp/vendor-xtool": "workspace:*",
+    "@laser-mcp/vendor-lightburn": "workspace:*",
+    "@laser-mcp/vendor-epilog": "workspace:*",
+    "@laser-mcp/vendor-knowledge": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": { "@types/node": "^22.10.2", "tsup": "^8.3.5", "tsx": "^4.19.2", "typescript": "^5.7.2" }
+}

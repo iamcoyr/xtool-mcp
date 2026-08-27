@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      # llms.txt is generated from the registry; fail if it was committed stale.
+      - run: pnpm build:llms
+      - name: Verify llms.txt is up to date
+        run: git diff --exit-code -- llms.txt llms-full.txt
+    env:
+      WRANGLER_SEND_METRICS: "false"
+

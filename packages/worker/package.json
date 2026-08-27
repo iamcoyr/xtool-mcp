@@ -1,0 +1,25 @@
+{
+  "name": "@laser-mcp/worker",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Remote laser-mcp server on Cloudflare Workers (Streamable HTTP + SSE), with Workers AI semantic search.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build": "wrangler deploy --dry-run --outdir=dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@laser-mcp/kernel": "workspace:*",
+    "@laser-mcp/vendor-xtool": "workspace:*",
+    "@laser-mcp/vendor-lightburn": "workspace:*",
+    "@laser-mcp/vendor-epilog": "workspace:*",
+    "@laser-mcp/vendor-knowledge": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "agents": "^0.0.80",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": { "@cloudflare/workers-types": "^4.20250506.0", "typescript": "^5.7.2", "wrangler": "^4.14.4" }
+}

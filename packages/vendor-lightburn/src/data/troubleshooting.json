@@ -1,0 +1,151 @@
+[
+  {
+    "id": "lb-device-not-found",
+    "symptom": "LightBurn shows 'Waiting for connection' or 'Device not found' / COM port error",
+    "causes": [
+      "Wrong COM port selected in LightBurn device settings",
+      "USB driver not installed (CH340 is common on GRBL machines; GD32 on some Atomstack/Sculpfun)",
+      "Laser controller power is off",
+      "USB cable is data-only (charging cable with no data lines)",
+      "Another program (LaserGRBL, Arduino IDE) has the COM port open",
+      "On Ruida via Ethernet: firewall blocking the port, or wrong IP address"
+    ],
+    "fixes": [
+      "Check Device Manager (Windows) or /dev/tty* (macOS/Linux) for the COM port after plugging in the USB cable",
+      "Install the CH340 driver from https://www.wch-ic.com/downloads/CH341SER_EXE.html for GRBL machines",
+      "Ensure the machine is powered on before launching LightBurn",
+      "Try a different USB cable — many cables are charge-only",
+      "Close any other software that may have claimed the serial port",
+      "For Ruida Ethernet: ping the machine's IP and ensure LightBurn shows the correct IP in device settings"
+    ],
+    "tags": ["connection", "usb", "grbl", "ruida", "setup"]
+  },
+  {
+    "id": "lb-job-off-edge",
+    "symptom": "Laser job runs off the edge of the material, cuts in wrong corner, or output is mirrored",
+    "causes": [
+      "Origin / home position in LightBurn device settings does not match the machine's physical home corner",
+      "MirrorX or MirrorY setting is wrong for the machine",
+      "Start position in the Laser panel (Current Position / User Origin / Absolute Coords) set incorrectly",
+      "Work area dimensions wrong — job extends beyond the configured area"
+    ],
+    "fixes": [
+      "Go to Edit > Device Settings and confirm the Origin corner matches where your machine physically homes. GRBL typically homes front-left; Ruida typically homes rear-left.",
+      "In the Laser panel, use 'Absolute Coords' to place shapes exactly on the LightBurn canvas. 'Current Position' uses the laser head's current location as origin.",
+      "Verify work area (X/Y mm) in Device Settings matches your machine's actual travel range",
+      "Frame the job (click Frame in the Laser panel) to preview the bounding box before cutting"
+    ],
+    "tags": ["origin", "mirroring", "alignment", "grbl", "ruida"]
+  },
+  {
+    "id": "lb-fill-layer-nothing",
+    "symptom": "Fill (Scan) layer produces no output — the laser moves but doesn't fire, or the layer is silently skipped",
+    "causes": [
+      "The shape assigned to the Scan layer has an open path — LightBurn silently drops open paths on fill layers",
+      "Power set to 0 or min/max power both 0",
+      "Speed too high for the controller to fire the laser",
+      "Shape is outside the work area"
+    ],
+    "fixes": [
+      "Ensure all shapes on a Scan layer are closed paths. In LightBurn: Edit > Close Path, or check the shape in Node Edit mode.",
+      "Verify maxPower is not 0 in the Cut Settings editor",
+      "Reduce speed if the laser appears to move without firing (laser needs time to respond)",
+      "Use Preview (Alt+P) to check whether the fill is planned — if it shows no fill passes, the path is likely open"
+    ],
+    "tags": ["fill", "scan", "engrave", "open-path", "bug"]
+  },
+  {
+    "id": "lb-engrave-too-light",
+    "symptom": "Engraving is too light, barely visible, or inconsistent across the material",
+    "causes": [
+      "Power too low for the material",
+      "Speed too high — head moves faster than the laser can impart energy",
+      "Focus height incorrect — beam out of focus reduces power density significantly",
+      "Tube aging (CO2) — an old tube loses power, requiring higher power settings",
+      "Air assist blowing too hard can cool the material and reduce engrave depth",
+      "Line interval (DPI) too coarse — gaps between lines visible"
+    ],
+    "fixes": [
+      "Run a material test grid (LightBurn: Edit > Material Test) to find the optimal power/speed combination",
+      "Check and adjust the focal distance — re-run the focus test",
+      "Reduce speed or increase power in small increments and test on scrap",
+      "For CO2: test tube power with a Power meter if available; tubes typically degrade after 2000-4000 hours",
+      "Lower the DPI (increase interval) to ensure adjacent lines overlap slightly"
+    ],
+    "tags": ["engrave", "power", "focus", "co2", "diode"]
+  },
+  {
+    "id": "lb-cut-not-through",
+    "symptom": "Cut layer does not cut all the way through the material",
+    "causes": [
+      "Power too low or speed too high",
+      "Insufficient passes",
+      "Focus height wrong",
+      "Material thicker than expected or inconsistent (warped plywood)",
+      "Air assist not working — debris in the kerf re-ignites and fills the cut",
+      "Lens dirty — contaminated optics lose significant power"
+    ],
+    "fixes": [
+      "Increase passes in the Cut Settings, or reduce speed and/or increase power",
+      "Verify focus: use the focus tool or ramp test to find the tightest focus point",
+      "Flatten warped sheet stock with clamps or a honeycomb hold-down",
+      "Check air assist is flowing and pointed at the cut point",
+      "Clean the focusing lens with appropriate lens tissue and isopropyl alcohol",
+      "Use a Power Meter to verify actual laser output if settings seem correct but it won't cut"
+    ],
+    "tags": ["cut", "power", "focus", "passes", "air-assist"]
+  },
+  {
+    "id": "lb-k40-not-supported",
+    "symptom": "K40 laser with M2-Nano / Lihuiyu controller is not listed / cannot connect in LightBurn",
+    "causes": [
+      "LightBurn does not support the Lihuiyu M2-Nano (stock K40) controller",
+      "The M2-Nano uses a proprietary protocol not implemented in LightBurn"
+    ],
+    "fixes": [
+      "Use K40 Whisperer (free, open-source) for the stock M2-Nano board: https://www.scorchworks.com/K40whisperer/k40whisperer.html",
+      "To use LightBurn, replace the controller board: Mini Gerbil (GRBL, ~$60) or Cohesion3D LaserBoard (Smoothieware) are popular options",
+      "After a board swap, add the machine to LightBurn as GRBL or Smoothieware depending on the new board"
+    ],
+    "tags": ["k40", "m2-nano", "lihuiyu", "compatibility"],
+    "source_url": "https://docs.lightburnsoftware.com/latest/Guides/DeviceSetup/"
+  },
+  {
+    "id": "lb-udp-bang-question",
+    "symptom": "LightBurn UDP automation returns '!' or '?' to commands",
+    "causes": [
+      "'!' — LightBurn is busy (laser job running), or the command failed (e.g. file not found for LOADFILE)",
+      "'?' — The command string is invalid or misspelled",
+      "UDP automation may not be enabled in LightBurn settings",
+      "LOADFILE path does not exist on the local machine running LightBurn",
+      "Reply socket not bound to port 19841 — LightBurn cannot send the reply back"
+    ],
+    "fixes": [
+      "Enable UDP automation: Edit > Settings > File Settings > Enable UDP Automation",
+      "Wait for any running job to finish before sending LOADFILE or START — send STATUS first and check for OK",
+      "Verify the file path in LOADFILE/FORCELOAD is an absolute path on the machine running LightBurn",
+      "Check command spelling exactly — commands are case-sensitive (PING, not ping)",
+      "Ensure your listening script binds to UDP port 19841 before sending — LightBurn sends replies to the source port 19841",
+      "Check firewall rules are not blocking UDP ports 19840 and 19841 on localhost"
+    ],
+    "tags": ["udp", "automation", "connection"],
+    "source_url": "https://docs.lightburnsoftware.com/latest/Guides/AutomationWithUDP/"
+  },
+  {
+    "id": "lb-thumbnail-crash",
+    "symptom": "LightBurn crashes when opening a programmatically generated .lbrn2 file",
+    "causes": [
+      "Known LightBurn bug: an XML comment (<!-- -->) placed before the <Thumbnail> element causes a crash on file open",
+      "Malformed VertList or PrimList encoding in Path shapes",
+      "Invalid or out-of-range CutSetting index (shape CutIndex referencing a non-existent layer)"
+    ],
+    "fixes": [
+      "Move all XML comments to after the <Thumbnail> element, or remove them entirely",
+      "Verify VertList format: each vertex starts with 'V', one space between x and y, no space between y and control tokens",
+      "Verify PrimList format: concatenated 'L' or 'B' tokens, each followed by 'start space end' (e.g. L0 1L1 2)",
+      "Ensure every shape's CutIndex attribute matches an existing CutSetting index element",
+      "Open the .lbrn2 in a text editor and validate the XML is well-formed before reporting to LightBurn"
+    ],
+    "tags": ["crash", "lbrn2", "format", "thumbnail", "path"]
+  }
+]

@@ -1,0 +1,496 @@
+[
+  {
+    "id": "glowforge-aura",
+    "name": "Glowforge Aura",
+    "category": "diode",
+    "laser_power_w": [6],
+    "work_area_mm": { "width": 279, "height": 190 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Glowforge App"],
+    "connectivity": ["WiFi"],
+    "controller": "cloud",
+    "key_features": ["Diode laser", "Desktop form factor", "Cloud-only operation", "Proofgrade material presets"],
+    "release_era": "2023",
+    "product_url": "https://glowforge.com/aura",
+    "notes": "Diode-based desktop model. All job data flows through Glowforge cloud — no local path exists. Power figure is nominal optical watt rating from Glowforge marketing.",
+    "vendor_meta": {
+      "platform": "Glowforge",
+      "automation": "Cloud-locked; no API; no local file format we can write or submit"
+    }
+  },
+  {
+    "id": "glowforge-basic",
+    "name": "Glowforge Basic",
+    "category": "co2",
+    "laser_power_w": [40],
+    "work_area_mm": { "width": 495, "height": 279 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Glowforge App"],
+    "connectivity": ["WiFi"],
+    "controller": "cloud",
+    "key_features": ["40W CO2", "Lid camera for material placement", "Cloud-only operation", "Proofgrade QR auto-settings"],
+    "release_era": "2018",
+    "product_url": "https://glowforge.com",
+    "notes": "40W CO2 desktop laser. Pass-through slot is not present on the Basic. All job orchestration is cloud-mediated.",
+    "vendor_meta": {
+      "platform": "Glowforge",
+      "automation": "Cloud-locked; no API; no local file format we can write or submit"
+    }
+  },
+  {
+    "id": "glowforge-plus",
+    "name": "Glowforge Plus",
+    "category": "co2",
+    "laser_power_w": [40],
+    "work_area_mm": { "width": 495, "height": 279 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Glowforge App"],
+    "connectivity": ["WiFi"],
+    "controller": "cloud",
+    "key_features": ["40W CO2", "Lid camera", "Cloud-only operation", "Faster cooling than Basic"],
+    "release_era": "2018",
+    "product_url": "https://glowforge.com",
+    "notes": "Intermediate tier. Same optical path as Basic; improved cooling. Cloud-mediated like all Glowforge models.",
+    "vendor_meta": {
+      "platform": "Glowforge",
+      "automation": "Cloud-locked; no API; no local file format we can write or submit"
+    }
+  },
+  {
+    "id": "glowforge-pro",
+    "name": "Glowforge Pro",
+    "category": "co2",
+    "laser_power_w": [45],
+    "work_area_mm": { "width": 495, "height": 279 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Glowforge App"],
+    "connectivity": ["WiFi"],
+    "controller": "cloud",
+    "key_features": ["45W CO2", "Pass-through slot for longer material", "Lid camera", "Cloud-only operation"],
+    "release_era": "2018",
+    "product_url": "https://glowforge.com",
+    "notes": "Top-tier model. Pass-through slot allows material longer than the bed. All automation is cloud-mediated; no local API.",
+    "vendor_meta": {
+      "platform": "Glowforge",
+      "automation": "Cloud-locked; no API; no local file format we can write or submit"
+    }
+  },
+  {
+    "id": "glowforge-spark",
+    "name": "Glowforge Spark",
+    "category": "diode",
+    "laser_power_w": [],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Glowforge App"],
+    "connectivity": ["WiFi"],
+    "controller": "cloud",
+    "key_features": ["Entry-level diode", "Cloud-only operation"],
+    "release_era": "2024",
+    "product_url": "https://glowforge.com",
+    "notes": "Entry-level model released 2024. Exact optical power and bed dimensions not confirmed from public specs at time of writing — check glowforge.com for current specs.",
+    "vendor_meta": {
+      "platform": "Glowforge",
+      "automation": "Cloud-locked; no API; no local file format we can write or submit"
+    }
+  },
+  {
+    "id": "trotec-speedy-100",
+    "name": "Trotec Speedy 100",
+    "category": "co2",
+    "laser_power_w": [12, 25, 30],
+    "work_area_mm": { "width": 610, "height": 305 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Ruby", "JobControl"],
+    "connectivity": ["Ethernet", "USB"],
+    "controller": "proprietary",
+    "key_features": ["CO2 laser", "Flexx option adds fiber source", "Ruby REST API (v2.9+)"],
+    "release_era": "2010s",
+    "product_url": "https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-100",
+    "notes": "Available wattages vary by configuration; figures are representative from published spec sheets. Ruby 2.9+ exposes a REST API for job submission. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Trotec",
+      "automation": "Official REST API exists in Ruby 2.9+; this pack does not yet implement a client"
+    }
+  },
+  {
+    "id": "trotec-speedy-300",
+    "name": "Trotec Speedy 300",
+    "category": "co2",
+    "laser_power_w": [30, 60, 80],
+    "work_area_mm": { "width": 726, "height": 432 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Ruby", "JobControl"],
+    "connectivity": ["Ethernet", "USB"],
+    "controller": "proprietary",
+    "key_features": ["CO2 laser", "Flexx option adds fiber source", "Ruby REST API (v2.9+)", "High throughput"],
+    "release_era": "2010s",
+    "product_url": "https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-300",
+    "notes": "Mid-range engraver/cutter. Wattages vary by configuration. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Trotec",
+      "automation": "Official REST API exists in Ruby 2.9+; this pack does not yet implement a client"
+    }
+  },
+  {
+    "id": "trotec-speedy-360",
+    "name": "Trotec Speedy 360",
+    "category": "co2",
+    "laser_power_w": [40, 60, 80],
+    "work_area_mm": { "width": 889, "height": 508 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Ruby", "JobControl"],
+    "connectivity": ["Ethernet", "USB"],
+    "controller": "proprietary",
+    "key_features": ["CO2 laser", "Flexx option", "Large bed", "Ruby REST API (v2.9+)"],
+    "release_era": "2010s",
+    "product_url": "https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-360",
+    "notes": "Wattages and work area from published specs; verify current configuration options at troteclaser.com. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Trotec",
+      "automation": "Official REST API exists in Ruby 2.9+; this pack does not yet implement a client"
+    }
+  },
+  {
+    "id": "trotec-speedy-400",
+    "name": "Trotec Speedy 400",
+    "category": "co2",
+    "laser_power_w": [40, 60, 80, 100],
+    "work_area_mm": { "width": 1016, "height": 610 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Ruby", "JobControl"],
+    "connectivity": ["Ethernet", "USB"],
+    "controller": "proprietary",
+    "key_features": ["CO2 laser", "Large format", "Flexx option", "Ruby REST API (v2.9+)"],
+    "release_era": "2010s",
+    "product_url": "https://www.troteclaser.com/en/laser-machines/laser-engravers/speedy-400",
+    "notes": "Largest Speedy; work area and wattages from published specs. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Trotec",
+      "automation": "Official REST API exists in Ruby 2.9+; this pack does not yet implement a client"
+    }
+  },
+  {
+    "id": "trotec-sp500",
+    "name": "Trotec SP500",
+    "category": "co2",
+    "laser_power_w": [80, 100, 120],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Ruby", "JobControl"],
+    "connectivity": ["Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Large format CO2", "Industrial", "Ruby REST API (v2.9+)"],
+    "release_era": "2010s",
+    "product_url": "https://www.troteclaser.com",
+    "notes": "Large-format industrial model. Exact work area not confirmed from public sources — check troteclaser.com. Wattages are representative. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Trotec",
+      "automation": "Official REST API exists in Ruby 2.9+; this pack does not yet implement a client"
+    }
+  },
+  {
+    "id": "trotec-rayjet",
+    "name": "Trotec Rayjet",
+    "category": "co2",
+    "laser_power_w": [30, 50],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Ruby", "JobControl"],
+    "connectivity": ["Ethernet", "USB"],
+    "controller": "proprietary",
+    "key_features": ["Entry-level CO2", "Ruby software"],
+    "release_era": "2010s",
+    "product_url": "https://www.troteclaser.com",
+    "notes": "Entry-level Trotec CO2 line. Exact work area not confirmed — check troteclaser.com. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Trotec",
+      "automation": "Official REST API exists in Ruby 2.9+; this pack does not yet implement a client"
+    }
+  },
+  {
+    "id": "uls-vls",
+    "name": "Universal Laser Systems VLS Series",
+    "category": "co2",
+    "laser_power_w": [10, 30, 40, 60],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["UCP"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Interchangeable laser cartridges", "CO2 9.3µm and 10.6µm options", "Print-driver workflow"],
+    "release_era": "2010s",
+    "product_url": "https://www.ulsinc.com/products/laser-systems/vls-series",
+    "notes": "VLS desktop series. Work area varies by model (VLS2 through VLS6.60). Wattages depend on cartridge. Jobs arrive as print output; no SDK. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Universal Laser Systems",
+      "automation": "Print-driver only; hardware I/O signals for PLC integration; no software API"
+    }
+  },
+  {
+    "id": "uls-pls",
+    "name": "Universal Laser Systems PLS Series",
+    "category": "co2",
+    "laser_power_w": [30, 45, 60, 75],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["UCP"],
+    "connectivity": ["USB", "Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Higher throughput than VLS", "Interchangeable cartridges", "Print-driver workflow"],
+    "release_era": "2010s",
+    "product_url": "https://www.ulsinc.com/products/laser-systems/pls-series",
+    "notes": "PLS professional desktop series. Exact work areas vary by model. Wattages are representative. No SDK. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Universal Laser Systems",
+      "automation": "Print-driver only; hardware I/O signals for PLC integration; no software API"
+    }
+  },
+  {
+    "id": "uls-ils",
+    "name": "Universal Laser Systems ILS Series",
+    "category": "co2",
+    "laser_power_w": [50, 75, 150],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["UCP"],
+    "connectivity": ["Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Large format", "Multi-laser configuration", "Industrial throughput"],
+    "release_era": "2010s",
+    "product_url": "https://www.ulsinc.com/products/laser-systems/ils-series",
+    "notes": "Large-format industrial series. Work area and wattage vary significantly by configuration. No SDK. Not LightBurn-compatible.",
+    "vendor_meta": {
+      "platform": "Universal Laser Systems",
+      "automation": "Print-driver only; hardware I/O signals for PLC integration; no software API"
+    }
+  },
+  {
+    "id": "kern-hse",
+    "name": "Kern HSE Series",
+    "category": "co2",
+    "laser_power_w": [100, 150, 200],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["KCAM"],
+    "connectivity": ["Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Industrial CO2", "Large format", "KCAM software", "DXF/PDF/NC input"],
+    "release_era": "2000s",
+    "product_url": "https://www.kernlaser.com/laser-systems/hse/",
+    "notes": "Kern's flagship industrial CO2 line. Exact work areas vary by table size ordered. Wattages are representative of available options. No public SDK; custom integrations are made-to-order.",
+    "vendor_meta": {
+      "platform": "Kern Laser Systems",
+      "automation": "No public SDK; hardware I/O for PLC; custom integrations made-to-order"
+    }
+  },
+  {
+    "id": "kern-optiflex",
+    "name": "Kern OptiFlex",
+    "category": "co2",
+    "laser_power_w": [50, 75, 100],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["KCAM"],
+    "connectivity": ["Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Versatile CO2", "KCAM software", "DXF/PDF/G-code input"],
+    "release_era": "2010s",
+    "product_url": "https://www.kernlaser.com/laser-systems/optiflex/",
+    "notes": "Mid-range Kern CO2. Work area and wattages are representative — verify at kernlaser.com. No public SDK.",
+    "vendor_meta": {
+      "platform": "Kern Laser Systems",
+      "automation": "No public SDK; hardware I/O for PLC; custom integrations made-to-order"
+    }
+  },
+  {
+    "id": "kern-fibercut",
+    "name": "Kern FiberCUT",
+    "category": "fiber",
+    "laser_power_w": [500, 1000, 2000],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["KCAM"],
+    "connectivity": ["Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Fiber metal cutting", "Large format", "KCAM software"],
+    "release_era": "2010s",
+    "product_url": "https://www.kernlaser.com/laser-systems/fibercut/",
+    "notes": "Kern's fiber metal-cutting series. Wattages and work area vary significantly by configuration. No public SDK.",
+    "vendor_meta": {
+      "platform": "Kern Laser Systems",
+      "automation": "No public SDK; hardware I/O for PLC; custom integrations made-to-order"
+    }
+  },
+  {
+    "id": "ortur-lm3",
+    "name": "Ortur Laser Master 3",
+    "category": "diode",
+    "laser_power_w": [5, 10, 20],
+    "work_area_mm": { "width": 400, "height": 400 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL"],
+    "connectivity": ["USB", "WiFi"],
+    "controller": "grbl",
+    "key_features": ["GRBL controller", "LightBurn compatible", "Diode laser", "Open frame"],
+    "release_era": "2022",
+    "product_url": "https://www.ortur.net/products/laser-engraver/laser-master-3/",
+    "notes": "Use the LightBurn pack — lightburn_* tools generate real project files for this machine. Module wattage depends on purchased laser head.",
+    "vendor_meta": {
+      "platform": "Ortur",
+      "automation": "GRBL; fully driven by LightBurn — use the LightBurn pack"
+    }
+  },
+  {
+    "id": "atomstack-x7",
+    "name": "Atomstack X7 Pro",
+    "category": "diode",
+    "laser_power_w": [10],
+    "work_area_mm": { "width": 410, "height": 400 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL", "AtomStack App"],
+    "connectivity": ["USB", "WiFi"],
+    "controller": "grbl",
+    "key_features": ["GRBL controller", "LightBurn compatible", "Fixed-focus diode"],
+    "release_era": "2021",
+    "product_url": "https://www.atomstack.net",
+    "notes": "Use the LightBurn pack. GRBL-based; LightBurn drives it natively.",
+    "vendor_meta": {
+      "platform": "Atomstack",
+      "automation": "GRBL; fully driven by LightBurn — use the LightBurn pack"
+    }
+  },
+  {
+    "id": "sculpfun-s30",
+    "name": "Sculpfun S30",
+    "category": "diode",
+    "laser_power_w": [10, 20],
+    "work_area_mm": { "width": 410, "height": 420 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL"],
+    "connectivity": ["USB", "WiFi"],
+    "controller": "grbl",
+    "key_features": ["GRBL controller", "LightBurn compatible", "Air assist"],
+    "release_era": "2023",
+    "product_url": "https://sculpfun.com",
+    "notes": "Use the LightBurn pack. GRBL-based.",
+    "vendor_meta": {
+      "platform": "Sculpfun",
+      "automation": "GRBL; fully driven by LightBurn — use the LightBurn pack"
+    }
+  },
+  {
+    "id": "creality-falcon2",
+    "name": "Creality Falcon2",
+    "category": "diode",
+    "laser_power_w": [22, 40],
+    "work_area_mm": { "width": 400, "height": 415 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL", "Creality Print"],
+    "connectivity": ["USB", "WiFi"],
+    "controller": "grbl",
+    "key_features": ["GRBL or GRBL-M3 controller", "LightBurn compatible", "Air assist"],
+    "release_era": "2023",
+    "product_url": "https://www.creality.com/products/falcon2-laser-engraver",
+    "notes": "Use the LightBurn pack. Controller variant (GRBL vs GRBL-M3) affects LightBurn device profile selection.",
+    "vendor_meta": {
+      "platform": "Creality",
+      "automation": "GRBL/GRBL-M3; fully driven by LightBurn — use the LightBurn pack"
+    }
+  },
+  {
+    "id": "longer-ray5",
+    "name": "Longer Ray5",
+    "category": "diode",
+    "laser_power_w": [5, 10],
+    "work_area_mm": { "width": 400, "height": 400 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL"],
+    "connectivity": ["USB"],
+    "controller": "grbl",
+    "key_features": ["GRBL controller", "LightBurn compatible"],
+    "release_era": "2022",
+    "product_url": "https://www.longer3d.com",
+    "notes": "Use the LightBurn pack. Standard GRBL machine.",
+    "vendor_meta": {
+      "platform": "Longer",
+      "automation": "GRBL; fully driven by LightBurn — use the LightBurn pack"
+    }
+  },
+  {
+    "id": "twotrees-ts2",
+    "name": "TwoTrees TS2",
+    "category": "diode",
+    "laser_power_w": [10, 20],
+    "work_area_mm": { "width": 450, "height": 450 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["LightBurn", "LaserGRBL"],
+    "connectivity": ["USB"],
+    "controller": "grbl",
+    "key_features": ["GRBL controller", "LightBurn compatible", "115200 baud"],
+    "release_era": "2022",
+    "product_url": "https://www.twotrees3d.com",
+    "notes": "Use the LightBurn pack. Connect at 115200 baud in LightBurn device setup.",
+    "vendor_meta": {
+      "platform": "TwoTrees",
+      "automation": "GRBL; fully driven by LightBurn — use the LightBurn pack"
+    }
+  },
+  {
+    "id": "wecreat-vision",
+    "name": "WeCreat Vision",
+    "category": "diode",
+    "laser_power_w": [22],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["MakeIt", "LightBurn"],
+    "connectivity": ["USB"],
+    "controller": "grbl",
+    "key_features": ["Proprietary GRBL variant", "LightBurn USB-only (not network)", "Camera system"],
+    "release_era": "2023",
+    "product_url": "https://wecreat.com",
+    "notes": "Proprietary GRBL variant. LightBurn support requires: MakeIt app 2.0.0+, machine firmware ≥2.0.19.005, LightBurn ≥1.6.00, and USB connection only (network mode is not supported in LightBurn). Use the LightBurn pack once these requirements are met.",
+    "vendor_meta": {
+      "platform": "WeCreat",
+      "automation": "Proprietary GRBL variant; LightBurn USB-only with specific firmware/software version requirements"
+    }
+  },
+  {
+    "id": "snapmaker-artisan",
+    "name": "Snapmaker Artisan / 2.0 (laser module)",
+    "category": "diode",
+    "laser_power_w": [1.6, 10, 20, 40],
+    "work_area_mm": null,
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["Luban", "LightBurn"],
+    "connectivity": ["USB", "WiFi", "Ethernet"],
+    "controller": "proprietary",
+    "key_features": ["Multi-tool platform", "Unofficial HTTP API", "Luban open-source software", "LightBurn compatible for laser module"],
+    "release_era": "2021",
+    "product_url": "https://www.snapmaker.com",
+    "notes": "Snapmaker is a 3-in-1 platform (3D print / CNC / laser). Luban is open-source. An unofficial HTTP API is community-documented: POST /api/v1/connect, POST /api/v1/upload (multipart), GET /api/v1/status, POST /api/v1/execute_code. Treat this as unofficial and firmware-dependent. LightBurn drives the laser module. Module wattage varies by model.",
+    "vendor_meta": {
+      "platform": "Snapmaker",
+      "automation": "Unofficial HTTP API (community-documented, firmware-dependent); Luban is open-source; LightBurn drives laser module"
+    }
+  },
+  {
+    "id": "k40-m2-nano",
+    "name": "K40 / M2-Nano",
+    "category": "co2",
+    "laser_power_w": [40],
+    "work_area_mm": { "width": 300, "height": 200 },
+    "max_pass_through_thickness_mm": null,
+    "supported_software": ["K40 Whisperer", "meerk40t"],
+    "connectivity": ["USB"],
+    "controller": "lihuiyu",
+    "key_features": ["Lhymicro-GL protocol (not G-code)", "LightBurn does NOT support stock M2-Nano", "Open-source driver options"],
+    "release_era": "2015",
+    "product_url": null,
+    "notes": "The K40 is a generic category of cheap 40W CO2 machines using the Lihuiyu (M2-Nano) board running the Lhymicro-GL protocol — not G-code. LightBurn does NOT support the stock M2-Nano board. To use LightBurn you must swap the controller for a GRBL or Ruida board. Open-source alternatives: K40 Whisperer (https://www.scorchworks.com/K40whisperer/) and meerk40t (https://github.com/meerk40t/meerk40t).",
+    "vendor_meta": {
+      "platform": "K40/Lihuiyu",
+      "automation": "Lhymicro-GL protocol; LightBurn requires board swap; use K40 Whisperer or meerk40t for stock hardware"
+    }
+  }
+]

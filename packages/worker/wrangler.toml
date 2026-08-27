@@ -1,0 +1,33 @@
+name = "laser-mcp"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Workers AI — embeds the search query (@cf/baai/bge-large-en-v1.5, 1024-dim).
+[ai]
+binding = "AI"
+
+# Durable Objects host the MCP sessions (required by the agents SDK McpAgent).
+# One class per endpoint scope: all-vendors plus the three per-vendor endpoints.
+[[durable_objects.bindings]]
+name = "MCP_OBJECT"
+class_name = "LaserMcpAgent"
+
+[[durable_objects.bindings]]
+name = "MCP_OBJECT_XTOOL"
+class_name = "XToolMcpAgent"
+
+[[durable_objects.bindings]]
+name = "MCP_OBJECT_LIGHTBURN"
+class_name = "LightBurnMcpAgent"
+
+[[durable_objects.bindings]]
+name = "MCP_OBJECT_EPILOG"
+class_name = "EpilogMcpAgent"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LaserMcpAgent", "XToolMcpAgent", "LightBurnMcpAgent", "EpilogMcpAgent"]
+
+[observability]
+enabled = true
