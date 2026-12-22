@@ -250,18 +250,20 @@
       "10W or 20W switchable diode laser module; 20W cuts up to 10mm basswood in one pass",
       "No built-in camera -- uses patented Pin-point Positioning instead",
       "400 mm/s max engraving speed (vs 250mm/s on original M1)",
-      "Supports 1,000+ materials across its 4 modes"
+      "Supports 1,000+ materials across its 4 modes",
+      "Officially discontinued -- xTool announced End-of-Life, with removal from official stores beginning August 2026 (varies by region); key accessories supplied through July 2028"
     ],
     "release_era": "2024",
     "product_url": "https://www.xtool.com/products/xtool-m1-ultra-the-worlds-first-4-in-1-craft-machine",
-    "notes": "CATEGORY JUDGMENT CALL: same caveat as M1 (see that entry) -- set to 'hybrid' per task instruction, though the laser engine itself is a single diode technology; M1 Ultra is an even weaker fit for 'hybrid' in the CO2+diode sense since it adds THREE non-laser processes (blade, inkjet, pen), not just one. Wattage is exactly 10W or 20W (no 5W tier, unlike original M1). Work area is mode-dependent: laser 300x300mm (used as 'standard'), blade cutting/tapered mode ~295x295mm, inkjet ~294-298mm, pen 300x300mm -- laser-mode figure notably smaller than M1's 385x300mm despite M1 Ultra being the newer/larger-footprint machine (a verified spec tradeoff, not a research error). No pass-through slot (fully enclosed craft machine with fixed baseplate). Shows 'Out of Stock' for the base US SKU at various points but is an active (not discontinued) product, unlike M1. Supports both XCS and xTool Studio per its official User Guide. Driver is RNDIS (confirmed via official driver-support articles), not CH340.",
+    "notes": "CATEGORY JUDGMENT CALL: same caveat as M1 (see that entry) -- set to 'hybrid' per task instruction, though the laser engine itself is a single diode technology; M1 Ultra is an even weaker fit for 'hybrid' in the CO2+diode sense since it adds THREE non-laser processes (blade, inkjet, pen), not just one. Wattage is exactly 10W or 20W (no 5W tier, unlike original M1). Work area is mode-dependent: laser 300x300mm (used as 'standard'), blade cutting/tapered mode ~295x295mm, inkjet ~294-298mm, pen 300x300mm -- laser-mode figure notably smaller than M1's 385x300mm despite M1 Ultra being the newer/larger-footprint machine (a verified spec tradeoff, not a research error). No pass-through slot (fully enclosed craft machine with fixed baseplate). Officially discontinued per xTool's 'M1 Ultra Announcement' page: End-of-Life, removed from xTool official stores beginning August 2026 (timing varies by region and inventory); xTool commits to after-sales support, key accessories through July 2028, and continued xTool Studio updates for M1 Ultra. Supports both XCS and xTool Studio per its official User Guide. Driver is RNDIS (confirmed via official driver-support articles), not CH340.",
     "sources": [
       "https://support.xtool.com/article/1396",
       "https://support.xtool.com/article/1584",
       "https://www.xtool.com/products/xtool-m1-ultra-the-worlds-first-4-in-1-craft-machine",
       "https://www.xtool.com/blogs/buyer-guide/xtool-m1-vs-xtool-m1-ultra",
       "https://support.xtool.com/article/2406",
-      "https://top3dshop.com/product/xtool-m1-ultra-20w-4-in-1-craft-machine"
+      "https://top3dshop.com/product/xtool-m1-ultra-20w-4-in-1-craft-machine",
+      "https://www.xtool.com/pages/m1-ultra-announcement"
     ]
   },
   {
